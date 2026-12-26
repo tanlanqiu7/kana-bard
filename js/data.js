@@ -1,7 +1,10 @@
 // 遊戲內容。加新的一行：ROWS 補順序、YOKAI 補資料；技能在 skills.js，劇情在 story.js。章節、冒險和存檔碼會自動跟上。
+import { MORE_ROWS, MORE_YOKAI } from './yokai-more.js';
+
 export const ROWS = [
   { id: 'a', name: 'あ行', keys: ['a', 'i', 'u', 'e', 'o'] },
   { id: 'k', name: 'か行', keys: ['ka', 'ki', 'ku', 'ke', 'ko'] },
+  ...MORE_ROWS,
 ];
 export const KEYS = ROWS.flatMap(r => r.keys);
 
@@ -26,6 +29,7 @@ export const YOKAI = {
     memo: '左邊一道是垂下來的長毛，右邊是一隻把毛撥開的手。', desc: '全身長毛、很少現身，名字就有「稀奇少見」的意思。' },
   ko: { kana: 'こ', row: 'k', name: '木霊', yomi: 'こだま', zh: '老樹裡的精靈', say: '像「摳」。',
     memo: '上下兩筆，像樹幹上木靈的眉毛和嘴巴。', desc: '住在老樹裡。山裡的回音，據說就是木靈在回話，所以日文的回音也叫 こだま。' },
+  ...MORE_YOKAI,
 };
 
 export const RELICS = {

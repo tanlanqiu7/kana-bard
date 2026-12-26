@@ -13,6 +13,7 @@
 沒有建置步驟，在專案根目錄開靜態伺服器即可：`python3 -m http.server`。
 
 - `js/data.js`：假名、妖怪、御守、招式、怪談的內容，要加新的一行從這裡開始
+- `js/yokai-more.js`：さ行～ん 的妖怪；`js/lore.js`：圖鑑的妖怪介紹
 - `js/skills.js`：妖怪技能、同行加成、相似字；`js/story.js`：各章劇情與首領（46 個假名都已寫好）
 - `js/logic.js`：遊戲規則，`npm test` 會檢查規則與難度
 - `js/main.js`、`css/style.css`：畫面
@@ -23,6 +24,6 @@
 
 - 筆順：[KanjiVG](https://kanjivg.tagaini.net)，© Ulrich Apel，CC BY-SA 3.0
 - 假名發音：[Fukujinzuke](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%86.wav)，Lingua Libre／Wikimedia Commons，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。已剪去前後空白並調整音量，處理方式在 `tools/recordings.mjs`
-- 妖怪名字：「鬼」「狐」是同一位錄音者的整詞錄音，其他 8 個用單音錄音拼接，並調整音高與長度（`tools/names.py`）
+- 妖怪名字：「鬼」「狐」是同一位錄音者的整詞錄音，其他用單音錄音拼接，並調整音高與長度（`tools/names.py`）
 - 字型：Yuji Boku、Klee One、LXGW WenKai TC（子集），SIL Open Font License 1.1
 - 妖怪、角色與場景：本專案原創
