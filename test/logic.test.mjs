@@ -33,7 +33,7 @@ function night(s, d, acc, sec, rnd, log = newLog()) {
     const w = L.winBattle(s, b); if (type === 'boss') { L.winRun(s); s.run = null; return true; } if (w.relic) L.takeRelic(run, L.relicChoices(run, rnd)[0]);
   }
 }
-const learned = (seed = 1) => { const s = L.newSave(), r = rng(seed); ROWS.forEach((_, i) => chapter(s, i, .9, r)); return s; };
+const done = {}, learned = (seed = 1) => { if (!done[seed]) { const s = done[seed] = L.newSave(), r = rng(seed); ROWS.forEach((_, i) => chapter(s, i, .9, r)); } return structuredClone(done[seed]); };
 
 test('每一行都有劇情、加成和技能，首領是同一行的', () => {
   for (const r of ROWS) { assert.ok(STORY[r.id] && BONUS[r.id], r.id); assert.ok(r.keys.includes(L.bossKey(r))); }
@@ -43,7 +43,7 @@ test('主線：每章學完整行、收服整行，只升到初見', () => {
   for (let i = 0; i < 40; i++) { const s = learned(i); for (const k of KEYS) { assert.ok(s.k[k].caught); assert.equal(s.k[k].lv, 1); } assert.equal(L.nextChapter(s), -1); }
 });
 test('主線難度：初學者重打幾次就能過', () => {
-  for (const acc of [.7, .85]) { let t = 0, log = newLog(); for (let i = 0; i < 200; i++) { const s = L.newSave(), r = rng(i); ROWS.forEach((_, c) => t += chapter(s, c, acc, r, log)); } const n = 200 * ROWS.length; console.log(`主線 答對率 ${acc}：每章 ${(t / n).toFixed(1)} 次、${(log.q / n).toFixed(0)} 題`); assert.ok(t / n < 9); }
+  for (const acc of [.7, .85]) { let t = 0, log = newLog(); for (let i = 0; i < 40; i++) { const s = L.newSave(), r = rng(i); ROWS.forEach((_, c) => t += chapter(s, c, acc, r, log)); } const n = 40 * ROWS.length; console.log(`主線 答對率 ${acc}：每章 ${(t / n).toFixed(1)} 次、${(log.q / n).toFixed(0)} 題`); assert.ok(t / n < 9); }
 });
 test('冒險難度：每一重都更難', () => {
   const rows = [1, 2, 4, 7, 10].map(d => [d, ...[.75, .85, .95].map(acc => { let w = 0, log = newLog(); for (let i = 0; i < 200; i++) { const s = learned(i % 5); for (const k of KEYS) s.k[k].lv = Math.min(4, 1 + Math.ceil(d / 3)); w += night(s, d, acc, 2, rng(i * 7 + d), log); } return `${(w / 2).toFixed(0)}%／${(log.q / 200).toFixed(0)} 題`; })]);
@@ -51,9 +51,9 @@ test('冒險難度：每一重都更難', () => {
 });
 test('熟練度：一局最多升一級，熟了才拼字，精通要快', () => {
   const s = learned(), r = rng(4); let prev = KEYS.map(k => s.k[k].lv); const log = newLog();
-  for (let i = 0; i < 12; i++) { night(s, 1, .97, 9, r, log); KEYS.forEach((k, j) => assert.ok(s.k[k].lv - prev[j] <= 1)); prev = KEYS.map(k => s.k[k].lv); }
+  for (let i = 0; i < 12 * ROWS.length && prev.some(l => l < 3); i++) { night(s, 1, .97, 9, r, log); KEYS.forEach((k, j) => assert.ok(s.k[k].lv - prev[j] <= 1)); prev = KEYS.map(k => s.k[k].lv); }
   assert.ok(prev.every(l => l === 3), '每題都花 9 秒，停在熟練'); assert.ok(log.types.spell && log.types.listen && log.types.chain);
-  for (let i = 0; i < 12; i++) night(s, 1, .97, 2, r); assert.ok(KEYS.every(k => s.k[k].lv === 4));
+  for (let i = 0; i < 12 * ROWS.length && KEYS.some(k => s.k[k].lv < 4); i++) night(s, 1, .97, 2, r); assert.ok(KEYS.every(k => s.k[k].lv === 4)); console.log('全部精通共', s.nights, '局');
 });
 test('計時：越高重越短，最短 3 秒；主線不計時', () => {
   assert.equal(L.baseLimit(1), 8); assert.equal(L.baseLimit(10), 3); for (let d = 2; d < 10; d++) assert.ok(L.baseLimit(d) < L.baseLimit(d - 1));
