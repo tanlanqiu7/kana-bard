@@ -1,6 +1,7 @@
 import { ROWS, KEYS, YOKAI, RELICS, NODES, MOVES, EVENTS } from './data.js';
 import { SKILLS, BONUS, skillText } from './skills.js';
 import { STORY } from './story.js';
+import { LORE } from './lore.js';
 import { STROKES } from './strokes.js';
 import * as L from './logic.js';
 import { audio, unlock, say, sfx, preload } from './audio.js';
@@ -317,7 +318,7 @@ function detail(k) {
   const y = YOKAI[k], s = S.k[k], inTeam = S.team.includes(k), all = s.ok + s.miss;
   open(`<div class="lesson"><div class="who">${img(k)}<h2 class="tate" lang="ja"><ruby>${y.name}<rt>${y.yomi}</rt></ruby></h2></div>
     <div class="glyph">${strokes(k)}<div><strong class="romaji">${k}</strong><button class="btn hear" data-act="say" data-arg="${k}">${SOUND}聽 ${jp(y.kana)}</button><button class="btn small" data-act="sayname" data-arg="${k}">聽名字</button><button class="btn small" data-act="redraw">再寫一次</button></div></div>
-    <p class="how">${y.say}</p><p class="memo">${y.memo}</p><p><b>${y.zh}。</b>${y.desc}</p><p class="skillbox"><b>${skillOf(k).name}</b>${skillOf(k).text}${L.power(s) ? '' : '（還沒解鎖）'}</p><div class="grow"><p>${lvTag(s)}<span class="xp">${Array.from({ length: L.NEED[s.lv] || 0 }, (_, i) => `<i class="${i < s.xp ? 'on' : ''}"></i>`).join('')}</span></p><p>${HOW(s)}一局最多升一級。</p></div><p class="stat">答對 ${s.ok}／${all} 題，目前連對 ${s.streak} 題</p></div>
+    <p class="how">${y.say}</p><p class="memo">${y.memo}</p><p class="skillbox"><b>${skillOf(k).name}</b>${skillOf(k).text}${L.power(s) ? '' : '（還沒解鎖）'}</p><div class="grow"><p>${lvTag(s)}<span class="xp">${Array.from({ length: L.NEED[s.lv] || 0 }, (_, i) => `<i class="${i < s.xp ? 'on' : ''}"></i>`).join('')}</span></p><p>${HOW(s)}一局最多升一級。</p></div><section class="lore"><h3>妖怪介紹</h3><p><b>${y.zh}</b></p>${(LORE[k] || y.desc).split('\n').map(p => `<p>${p}</p>`).join('')}</section><p class="stat">答對 ${s.ok}／${all} 題，目前連對 ${s.streak} 題</p></div>
     <div class="row">${s.caught && screen === 'codex' ? btn('team', inTeam ? '離開隊伍' : '加入隊伍', '', k) : ''}${btn('close', '關閉', 'main')}</div>`, 'tall');
   say(k);
 }
