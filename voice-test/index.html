@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>假名發音試聽｜百鬼夜歌</title>
+<style>
+@font-face { font-family: Kana; src: url(../assets/fonts/kana.woff2) format("woff2"); }
+:root { --sumi: #241c19; --paper: #e4d5ae; --gofun: #f3ead3; --shu: #a93a26; --kin: #c9a24c; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html { background: #1b2440; -webkit-text-size-adjust: 100%; }
+body { max-width: 620px; margin: 0 auto; min-height: 100vh; padding: 22px 14px 40px; background: var(--paper); color: var(--sumi); font: 17px/1.6 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+h1 { font-size: 25px; line-height: 1.3; margin-bottom: 8px; } p + p { margin-top: 6px; }
+table { width: 100%; border-collapse: separate; border-spacing: 6px; margin: 14px -6px; width: calc(100% + 12px); table-layout: fixed; }
+thead th { position: sticky; top: 0; background: var(--paper); padding: 6px 0; z-index: 1; vertical-align: bottom; } th:first-child { width: 52px; }
+thead b { display: block; font-size: 24px; line-height: 1.2; } thead span { font-size: 14px; font-weight: 400; line-height: 1.35; display: block; }
+tbody th { font: 400 38px/1 Kana, sans-serif; }
+button { font: inherit; color: inherit; width: 100%; min-height: 52px; border: 2.5px solid var(--sumi); background: var(--gofun); cursor: pointer; border-radius: 0; display: grid; place-items: center; }
+button svg { width: 26px; height: 26px; } button.on { background: var(--kin); } button:focus-visible { outline: 3px solid var(--shu); outline-offset: 2px; }
+.all button { background: var(--shu); color: #fbf1da; font-size: 16px; } .all button.on { background: #7d2618; }
+#err { color: #7d2618; min-height: 1.6em; } small { display: block; font-size: 14px; line-height: 1.6; margin-top: 18px; } a { color: #7d2618; }
+</style>
+</head>
+<body>
+<h1>哪一套發音比較像你平常聽到的？</h1>
+<p>同一個假名左右比較著聽，先聽「う」最明顯。選好後回去告訴我 A、B 或 C。</p>
+<table>
+<thead><tr><th></th><th><b>A</b><span>現在遊戲裡的<br>電腦合成</span></th><th><b>B</b><span>日文真人<br>短促</span></th><th><b>C</b><span>日文真人<br>另一位</span></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p id="err" role="status"></p>
+<p><a href="../">回到遊戲</a></p>
+<small>錄音來源：B 為 Hakatanoshio117117（Wikimedia Commons，公眾領域）。C 為 Fukujinzuke（<a href="https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%86.wav">Lingua Libre／Wikimedia Commons</a>，<a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a>），直接從原網站播放。B 已剪去前後空白並調整音量。A 為 Open JTalk，HTS Voice “Mei”（名古屋工業大學，CC BY 3.0）。</small>
+<script>
+const K = { u: 'う', a: 'あ', i: 'い', e: 'え', o: 'お', ka: 'か', ki: 'き', ku: 'く', ke: 'け', ko: 'こ' }, V = 'ABC', rows = document.getElementById('rows'), err = document.getElementById('err');
+// C 暫時直接從 Wikimedia Commons 播放，選定後再收進遊戲
+const W = {"a": "a/a4", "i": "2/2e", "u": "4/49", "e": "4/40", "o": "5/5b", "ka": "f/f8", "ki": "8/8c", "ku": "d/d0", "ke": "a/ae", "ko": "8/84"};
+const remote = k => `https://upload.wikimedia.org/wikipedia/commons/${W[k]}/LL-Q5287_%28jpn%29-Fukujinzuke-${encodeURIComponent(K[k])}.wav`;
+const src = (v, k) => v === 'C' ? remote(k) : v === 'A' ? `../assets/voice/${k}.mp3` : `audio/${v.toLowerCase()}-${k}.mp3`;
+const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15 9c1.6 1.6 1.6 4.4 0 6M17.6 6.5c3 3 3 8 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+rows.innerHTML = Object.entries(K).map(([k, c]) => `<tr><th lang="ja" scope="row">${c}</th>${[...V].map(v => `<td><button data-v="${v}" data-k="${k}" aria-label="${v} 的 ${c}">${ICON}</button></td>`).join('')}</tr>`).join('') + `<tr class="all"><th></th>${[...V].map(v => `<td><button data-v="${v}" data-k="*">全部聽</button></td>`).join('')}</tr>`;
+if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhone 靜音鍵開著也能聽
+const player = new Audio(); let run = 0;
+function one(v, k, id) {
+  return new Promise(done => {
+    document.querySelectorAll('.on').forEach(b => b.dataset.k !== '*' && b.classList.remove('on'));
+    const b = rows.querySelector(`[data-v=${v}][data-k=${k}]`); b.classList.add('on');
+    const end = () => { b.classList.remove('on'); done(); };
+    player.onended = end; player.onerror = () => { err.textContent = '這個聲音載入失敗，請重新整理再試。'; end(); };
+    player.src = src(v, k); player.play().catch(e => { if (e.name !== 'AbortError' && id === run) err.textContent = '瀏覽器沒有放出聲音，請再點一次。'; end(); });
+  });
+}
+rows.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const id = ++run, { v, k } = b.dataset; err.textContent = '';
+  document.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  if (k !== '*') return one(v, k, id);
+  b.classList.add('on');
+  for (const x of ['a', 'i', 'u', 'e', 'o', 'ka', 'ki', 'ku', 'ke', 'ko']) { if (id !== run) return; await one(v, x, id); await new Promise(r => setTimeout(r, 450)); }
+  if (id === run) b.classList.remove('on');
+});
+</script>
+</body>
+</html>
