@@ -1,0 +1,30 @@
+// 百鬼夜行的長卷：由右往左走，越左邊夜越深。
+FIG.scroll = [2600, 760, b => {
+  const x = b.x, W = 2600, H = 760, r = b.r;
+  x.fillStyle = '#d3bd8d'; x.fillRect(0, 0, W, H); x.globalAlpha = .4; x.globalCompositeOperation = 'soft-light'; x.drawImage(b.noise, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply';
+  let g = x.createLinearGradient(0, 0, 0, 470); g.addColorStop(0, '#5b6f8f'); g.addColorStop(1, '#d9d0b800'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createLinearGradient(0, 0, 900, 0); g.addColorStop(0, '#75606f'); g.addColorStop(1, '#75606f00'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
+  // 月
+  b.fill('M1500,150 a86,86 0 1,0 172,0 a86,86 0 1,0 -172,0', '#efe2bb', { edge: .12 });
+  // 遠山
+  const ridge = (y, amp, seed, c, a, ink) => { let d = `M-20,${H} L-20,${y}`, pts = []; for (let i = 0; i <= 26; i++) { const px = -20 + i * 102, py = y - amp * (.5 + .5 * Math.sin(i * 1.7 + seed) * Math.cos(i * .61 + seed * 2)) - r() * amp * .2; pts.push([px, py]); } let line = `M${pts[0]}`; for (let i = 1; i < pts.length; i++) { const [p, q] = [pts[i - 1], pts[i]], m = (p[0] + q[0]) / 2, s = ` C${m},${p[1]} ${m},${q[1]} ${q}`; d += s; line += s; } b.fill(d + ` L${W + 20},${H}Z`, c, { a, shade: [0, y - amp, 0, y + 170, '#d3bd8d', .95] }); if (ink) b.ink(line, ink, { taper: [1, 1], a: .6 }); return pts; };
+  ridge(400, 190, 1.2, '#7f8f9b', .75, 2); ridge(450, 150, 3.1, '#7d9a86', .8, 2.4);
+  // 尖峰
+  for (const [px, s] of [[620, 1], [2080, .8]]) b.both(`M${px - 260 * s},470 C${px - 130 * s},420 ${px - 70 * s},${450 - 300 * s} ${px - 20 * s},${450 - 330 * s} C${px},${450 - 344 * s} ${px + 26 * s},${450 - 336 * s} ${px + 40 * s},${450 - 310 * s} C${px + 90 * s},${450 - 220 * s} ${px + 160 * s},420 ${px + 290 * s},470Z`, '#5f7d86', 3, { shade: [0, 450 - 330 * s, 0, 480, '#d3bd8d', .95] }).fill(`M${px - 62 * s},${450 - 262 * s} C${px - 40 * s},${450 - 320 * s} ${px + 20 * s},${450 - 350 * s} ${px + 40 * s},${450 - 310 * s} L${px + 72 * s},${450 - 250 * s} L${px + 40 * s},${450 - 268 * s} L${px + 16 * s},${450 - 238 * s} L${px - 14 * s},${450 - 270 * s} L${px - 34 * s},${450 - 236 * s}Z`, '#eee4cc', { edge: .1 });
+  // 地面
+  const gp = ridge(585, 46, 5, '#a9a877', 1, 3.4); ridge(680, 30, 2.2, '#8f9a6b', 1, 3);
+  for (let i = 0; i < 260; i++) { const gx = r() * W, gy = 600 + r() * 150; for (let k = -1; k < 2; k++) b.ink(`M${gx + k * 3},${gy} q${k * 3},-8 ${k * 7},-${12 + r() * 6}`, 2, { c: '#3f5a45' }); }
+  // 松
+  const pine = (px, py, s) => { b.both(`M${px - 9 * s},${py} C${px - 4 * s},${py - 60 * s} ${px - 34 * s},${py - 90 * s} ${px - 8 * s},${py - 150 * s} C${px},${py - 180 * s} ${px + 12 * s},${py - 200 * s} ${px + 6 * s},${py - 226 * s} L${px + 14 * s},${py - 226 * s} C${px + 26 * s},${py - 190 * s} ${px + 10 * s},${py - 160 * s} ${px + 4 * s},${py - 140 * s} C${px - 14 * s},${py - 90 * s} ${px + 18 * s},${py - 60 * s} ${px + 13 * s},${py}Z`, '#7a5139', 3.4); for (const [dx, dy, k] of [[-46, -118, .8], [40, -150, .85], [-34, -186, .8], [14, -232, .95], [54, -92, .6]]) { const cx = px + dx * s, cy = py + dy * s, m = k * s; b.both(`M${cx - 58 * m},${cy + 8 * m} C${cx - 66 * m},${cy - 14 * m} ${cx - 40 * m},${cy - 26 * m} ${cx - 26 * m},${cy - 18 * m} C${cx - 18 * m},${cy - 38 * m} ${cx + 18 * m},${cy - 38 * m} ${cx + 26 * m},${cy - 18 * m} C${cx + 42 * m},${cy - 26 * m} ${cx + 66 * m},${cy - 10 * m} ${cx + 58 * m},${cy + 8 * m} C${cx + 30 * m},${cy + 18 * m} ${cx - 30 * m},${cy + 18 * m} ${cx - 58 * m},${cy + 8 * m}Z`, dx > 0 ? '#54806a' : '#3f6353', 3); for (let i = -4; i <= 4; i++) b.ink(`M${cx + i * 11 * m},${cy + 6 * m} l${i * 1.4 * m},${-13 * m}`, 1.6, { c: '#1f3a30' }); } };
+  for (const [px, py, s] of [[2470, 610, 1.15], [2010, 598, .8], [1730, 604, 1.05], [1310, 590, .85], [1010, 606, 1.1], [380, 596, .9], [96, 616, 1.2]]) pine(px, py, s);
+  // 茶屋
+  b.both('M2150,600 L2150,520 L2330,520 L2330,600Z', '#e6d8b4', 4).both('M2124,524 C2160,500 2170,470 2178,452 L2302,452 C2312,474 2324,502 2356,524Z', '#6b5148', 4.6); for (let i = 0; i < 9; i++) b.ink(`M${2186 + i * 13.6},458 L${2150 + i * 22},520`, 2.4); b.both('M2262,530 L2316,530 L2316,564 L2262,564Z', C.shu, 3); b.ink('M2280,530 L2280,564', 2).ink('M2298,530 L2298,564', 2); b.both('M2176,540 L2236,540 L2236,600 L2176,600Z', '#f0c56c', 3); b.ink('M2206,540 L2206,600', 2.4).ink('M2176,568 L2236,568', 2.4);
+  // 鳥居
+  const torii = (px, py, s) => { b.both(`M${px - 60 * s},${py} L${px - 52 * s},${py - 150 * s} L${px - 36 * s},${py - 150 * s} L${px - 42 * s},${py}Z`, C.shu, 4).both(`M${px + 60 * s},${py} L${px + 52 * s},${py - 150 * s} L${px + 36 * s},${py - 150 * s} L${px + 42 * s},${py}Z`, C.shu, 4).both(`M${px - 72 * s},${py - 122 * s} L${px + 72 * s},${py - 122 * s} L${px + 72 * s},${py - 108 * s} L${px - 72 * s},${py - 108 * s}Z`, C.shu, 4).both(`M${px - 98 * s},${py - 178 * s} C${px - 50 * s},${py - 160 * s} ${px + 50 * s},${py - 160 * s} ${px + 98 * s},${py - 178 * s} L${px + 92 * s},${py - 154 * s} C${px + 50 * s},${py - 144 * s} ${px - 50 * s},${py - 144 * s} ${px - 92 * s},${py - 154 * s}Z`, '#33262a', 4); }; torii(1530, 602, 1); torii(780, 606, .85);
+  // 墓石與枯樹（深夜）
+  for (const [px, s] of [[210, 1], [270, .8], [460, .9]]) b.both(`M${px - 18 * s},620 L${px - 16 * s},${620 - 70 * s} C${px - 10 * s},${620 - 86 * s} ${px + 10 * s},${620 - 86 * s} ${px + 16 * s},${620 - 70 * s} L${px + 18 * s},620Z`, '#8b8a88', 4);
+  // すやり霞
+  const haze = (px, py, w, n, c) => { let d = '', L = 26; for (let i = 0; i < n; i++) { const o = (i % 2 ? .1 : 0) * w + r() * w * .12, y = py + i * L, x0 = px + o, x1 = px + w - r() * w * .16; d += `M${x0},${y} L${x1},${y} A13,13 0 0 1 ${x1},${y + L} L${x0},${y + L} A13,13 0 0 1 ${x0},${y}Z `; } b.fill(d, c || '#dccba4', { edge: .16, a: .96 }); };
+  haze(2120, 30, 560, 3); haze(1640, 236, 420, 2, '#d8c9a8'); haze(1130, 18, 470, 3); haze(1180, 330, 330, 2, '#d8c9a8'); haze(640, 40, 380, 2, '#cbb8a0'); haze(-60, 70, 460, 4, '#bfa99c'); haze(360, 356, 300, 2, '#cbb8a0'); haze(2360, 330, 320, 2, '#d8c9a8'); haze(900, 220, 200, 1, '#cfc0a4');
+  haze(-40, 716, 520, 2); haze(980, 722, 560, 2); haze(1980, 718, 700, 2);
+}, .78];
