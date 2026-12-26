@@ -1,27 +1,63 @@
 // 遊戲規則（不碰畫面，方便測試）。rnd 一律由外面傳入。
-import { ROWS, KEYS, YOKAI, RELICS } from './data.js';
+import { ROWS, KEYS, YOKAI, RELICS, MOVES, EVENTS } from './data.js';
+import { effects, BONUS, LOOKALIKE } from './skills.js';
+import { STORY } from './story.js';
 
-export const CATCH_AT = 3, SKILL_COST = 4, TEAM_MAX = 3, NEW_PER_NIGHT = 5;
+export const CATCH_AT = 3, SKILL_COST = 4, TEAM_MAX = 3, TIER_MAX = 10, FAST = 5, ADV_MIN = 5;
+export const LEVELS = ['', '初見', '熟悉', '熟練', '精通'], NEED = [0, 3, 5, 5], GAP = [0, 2, 3, 7, 14];
 export const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
 export const shuffle = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const clock = { today: () => Math.floor(Date.now() / 864e5) };
 
+// ── 存檔 ──
+// lv 熟練度（也是妖怪等級）、xp 這一級累積、weak 弱點、off 走音還要答對幾題、day 最後練對的日子
+const blank = () => ({ seen: 0, ok: 0, miss: 0, streak: 0, caught: 0, lv: 0, xp: 0, weak: 0, off: 0, day: 0 });
 export function newSave() {
-  return { v: 1, k: Object.fromEntries(KEYS.map(k => [k, { seen: 0, ok: 0, miss: 0, streak: 0, caught: 0 }])), team: [], nights: 0, wins: 0, intro: 0, voice: 1, sfx: 1, run: null };
+  return { v: 2, k: Object.fromEntries(KEYS.map(k => [k, blank()])), team: [], ch: {}, tier: 1, nights: 0, wins: 0, intro: 0, voice: 1, sfx: 1, run: null };
+}
+// 補齊欄位：之後新增假名時，舊存檔會自動多出空白的那幾格
+export function normalize(s) { const d = newSave(); return { ...d, ...s, v: 2, k: Object.fromEntries(KEYS.map(k => [k, { ...blank(), ...s.k?.[k] }])), team: (s.team || []).filter(k => KEYS.includes(k)) }; }
+// 試玩版（v1）的進度換成新格式
+export function migrate(old) {
+  const s = normalize(old), day = clock.today();
+  for (const k of KEYS) { const r = s.k[k]; if (!r.seen) continue; r.lv = r.caught ? r.ok >= 10 && r.streak >= 5 ? 3 : 2 : 1; r.day = day; }
+  if (s.k.ke.seen) { s.k.ke.weak = 6; s.k.ke.lv = Math.min(2, s.k.ke.lv); } // 試玩回饋：け 最容易忘
+  for (const row of ROWS) { const st = stages(row), n = st.filter(x => x.keys && x.keys.every(k => s.k[k].seen)).length; if (n) s.ch[row.id] = row.keys.every(k => s.k[k].caught) ? st.length : n; }
+  if (s.run) s.run = s.run.map && seenKeys(s).length >= ADV_MIN ? { ...newRun(6, 'adv'), ...s.run, d: 1 } : null;
+  return s;
 }
 export const seenKeys = s => KEYS.filter(k => s.k[k].seen);
+export const caughtKeys = s => KEYS.filter(k => s.k[k].caught);
+// 太久沒練的假名會走音
+export function detune(s) { const t = clock.today(); for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.off && t - r.day > GAP[r.lv]) r.off = 2; } }
+export const offKeys = s => KEYS.filter(k => s.k[k].off);
+export const isWeak = r => r.weak >= 3;
+export const power = r => r.lv < 2 ? 0 : Math.max(2, r.lv - (r.off ? 1 : 0));
 
-// 今晚會遇到的新假名：前一行全部見過，才會開下一行
-export function newTonight(s) {
-  for (const r of ROWS) { const n = r.keys.filter(k => !s.k[k].seen); if (n.length) return n.slice(0, NEW_PER_NIGHT); }
-  return [];
+// ── 主線：一行一章，先分批認識，再小戰鬥，最後是章末首領 ──
+export function stages(row) {
+  const n = row.keys.length, cut = n > 3 ? Math.floor(n / 2) : n, learn = [row.keys.slice(0, cut), row.keys.slice(cut)].filter(a => a.length);
+  return [...learn.map(keys => ({ type: 'learn', keys })), { type: 'drill' }, { type: 'boss' }];
 }
+export const cleared = (s, row) => s.ch[row.id] || 0;
+export const chapterDone = (s, row) => cleared(s, row) >= stages(row).length;
+export const chapterOpen = (s, i) => i === 0 || chapterDone(s, ROWS[i - 1]);
+export const nextChapter = s => ROWS.findIndex(r => !chapterDone(s, r));
+export const bossKey = row => STORY[row.id]?.boss ?? row.keys[row.keys.length - 1];
 
+const newRun = (hp, mode) => ({ mode, hp, max: hp, atk: 0, relics: [], charge: {}, ok: 0, miss: 0, learned: [], caught: [], up: [], tuned: [], pending: null, slow: 0, combo: 0 });
+export function startStage(s, ch, stage) { const run = newRun(6 + bonus(s.team).hp, 'story'); run.ch = ch; run.stage = stage; return run; }
+export function winStage(s, run) { const row = ROWS[run.ch], first = cleared(s, row) <= run.stage; if (first) s.ch[row.id] = run.stage + 1; return { first, chapter: first && chapterDone(s, row) }; }
+
+// ── 冒險：每次隨機的夜路 ──
+export const canAdventure = s => seenKeys(s).length >= ADV_MIN;
 export function makeMap(rnd) {
   const cols = [
-    ['battle', 'battle'],
-    ['battle', 'battle', 'battle'],
-    shuffle(['shrine', 'rest', 'battle'], rnd),
-    shuffle(['battle', 'elite'], rnd),
+    Array(rnd() < .5 ? 2 : 3).fill('battle'),
+    shuffle(['battle', 'battle', 'event'], rnd),
+    shuffle(['shrine', 'rest', 'battle', 'event'], rnd).slice(0, 3),
+    shuffle(rnd() < .5 ? ['battle', 'elite'] : ['battle', 'elite', 'battle'], rnd),
+    shuffle(['battle', 'event', 'elite', 'battle'], rnd).slice(0, 3),
     shuffle(['rest', 'shrine'], rnd),
     ['boss'],
   ];
@@ -33,151 +69,200 @@ export function makeMap(rnd) {
     return { type, to: [...to].sort() };
   }));
 }
-
-export function startRun(s, rnd) {
-  const row = rowBonus(s.team);
-  s.nights++;
-  s.run = { hp: 6 + row.hp, max: 6 + row.hp, atk: 0, relics: [], map: makeMap(rnd), col: -1, row: 0, fresh: newTonight(s), charge: {}, ok: 0, miss: 0, learned: [], caught: [], pending: null };
-  return s.run;
-}
+export function startRun(s, d, rnd) { s.nights++; s.run = { ...newRun(6 + bonus(s.team).hp, 'adv'), d, map: makeMap(rnd), col: -1, row: 0 }; return s.run; }
 export const reachable = run => run.col < 0 ? run.map[0].map((_, i) => i) : run.map[run.col][run.row].to;
+export function winRun(s) { s.wins++; const up = s.run.d === s.tier && s.tier < TIER_MAX; if (up) s.tier++; return up; }
 
 // 同一行的夥伴湊在一起有加成
-export function rowBonus(team) {
-  const n = id => team.filter(k => YOKAI[k].row === id).length, tier = c => Math.max(0, c - 1);
-  return { hp: tier(n('a')), atk: tier(n('k')) };
+export function bonus(team) {
+  const b = { hp: 0, atk: 0, time: 0, charge: 0, shield: 0 };
+  for (const r of ROWS) { const n = team.filter(k => YOKAI[k].row === r.id).length; if (n > 1) b[BONUS[r.id][0]] += n - 1; }
+  return b;
 }
 
-const weakness = (s, k) => { const r = s.k[k]; return 1 + r.miss * .6 + (r.caught ? 0 : 2) + Math.max(0, 4 - r.streak) * .7; };
+// 每題幾秒：8 秒起，每升一重少 0.6 秒，最短 3 秒。自己拼的題目多 1.5 秒
+export const baseLimit = d => Math.max(3, Math.round((8 - .6 * (d - 1)) * 10) / 10);
+export function limitOf(s, b) {
+  const { run, q } = b; if (run.mode !== 'adv') return 0;
+  let t = baseLimit(run.d) + run.slow + bonus(s.team).time + (run.relics.includes('suna') ? 1 : 0) + (q.type === 'spell' ? 1.5 : 0);
+  if (q.seq) t *= 1 + .7 * (q.seq.length - 1);
+  return q.rush ? Math.max(2.5, t * .6) : t;
+}
+
+// ── 戰鬥 ──
+const need = r => 1 + (4 - r.lv) * .8 + r.weak * .9 + (r.off ? 3 : 0);
 export function weighted(keys, w, rnd) { let t = keys.reduce((a, k) => a + w(k), 0) * rnd(); for (const k of keys) if ((t -= w(k)) <= 0) return k; return keys[keys.length - 1]; }
+function draw(s, from, n, rnd) { const out = []; while (out.length < n) { const left = from.filter(k => !out.includes(k)); if (!left.length) break; out.push(weighted(left, k => need(s.k[k]), rnd)); } return out; }
 
-// 一場戰鬥會依序出現哪些妖怪；新的假名優先登場
-export function makeWaves(s, type, rnd) {
-  const run = s.run;
-  if (type === 'boss') return [{ boss: true, hp: 28, max: 28, cd: 3, cdMax: 3 }];
-  const n = type === 'elite' ? 1 : 2, keys = run.fresh.slice(0, n);
-  while (keys.length < n) {
-    const left = seenKeys(s).filter(k => !keys.includes(k)); if (!left.length) break;
-    keys.push(weighted(left, k => weakness(s, k) ** 1.5, rnd));
+const MOVESET = d => ['fog', 'chain', ...(d > 1 ? ['claw', 'rush'] : []), ...(d > 3 ? ['drain'] : [])];
+const foe = (hp, cd, moves, more) => ({ hp, max: hp, ...(cd ? { cd, cdMax: cd, moves, mi: 0 } : {}), ...more });
+export function makeWaves(s, run, type, rnd) {
+  if (run.mode === 'story') {
+    const row = ROWS[run.ch], st = stages(row)[run.stage];
+    if (st.type === 'learn') return st.keys.map(key => foe(9, 0, null, { key }));
+    if (st.type === 'drill') return draw(s, row.keys, 3, rnd).map(key => foe(12, 0, null, { key }));
+    const key = bossKey(row), last = key === 'n'; return [foe(last ? 64 : 44, 4, last ? ['fog', 'chain', 'claw', 'drain'] : ['fog', 'chain', 'claw'], { key, boss: true, art: last ? 'boss_n' : key })];
   }
-  return keys.map(k => type === 'elite' ? { key: k, elite: true, hp: 15, max: 15, cd: 3, cdMax: 3 } : { key: k, hp: 7, max: 7 });
+  const d = run.d, pool = seenKeys(s);
+  if (type === 'boss') return [foe(80 + d * 18, d > 6 ? 2 : 3, ['chain', 'claw', 'fog', ...(d > 1 ? ['rush', 'claw'] : []), ...(d > 2 ? ['drain'] : [])], { boss: true, art: 'boss' })];
+  if (type === 'elite') return draw(s, pool, 1, rnd).map(key => foe(44 + d * 10, d > 6 ? 2 : 3, shuffle(['claw', ...shuffle(MOVESET(d).filter(m => m !== 'claw'), rnd).slice(0, 2)], rnd), { key, elite: true }));
+  return draw(s, pool, 2, rnd).map(key => foe(18 + d * 6, d > 4 ? 3 : 4, shuffle(MOVESET(d), rnd).slice(0, 2), { key }));
 }
-
-export function startBattle(s, type, rnd) {
-  const run = s.run, waves = makeWaves(s, type, rnd);
-  if (run.relics.includes('magatama')) for (const k of s.team) run.charge[k] = Math.min(SKILL_COST, (run.charge[k] || 0) + 1);
-  return { type, waves, i: 0, combo: 0, shield: 0, triple: false, burn: 0, bell: run.relics.includes('furin'), retry: [], last: null, q: null };
+export function startBattle(s, run, type, rnd) {
+  const bo = bonus(s.team), c = bo.charge + (run.relics.includes('magatama') ? 1 : 0), combo = run.combo; run.combo = 0;
+  if (c) for (const k of s.team) charge(run, k, c);
+  return { run, type, waves: makeWaves(s, run, type, rnd), i: 0, combo, shield: bo.shield, mult: 1, burn: 0, fog: 0, rush: false, chain: false, bell: run.relics.includes('furin'), retry: [], last: null, q: null };
 }
 export const enemy = b => b.waves[b.i];
+export const nextMove = e => e.cdMax ? e.moves[e.mi % e.moves.length] : null;
+const charge = (run, k, n) => { run.charge[k] = Math.max(0, Math.min(SKILL_COST, (run.charge[k] || 0) + n)); };
 
 // 見到新的假名：標記為學過
-export function learn(s, k) { if (s.k[k].seen) return; s.k[k].seen = 1; s.run.fresh = s.run.fresh.filter(x => x !== k); s.run.learned.push(k); }
+export function learn(s, run, k) { const r = s.k[k]; if (r.seen) return; r.seen = 1; r.lv = 1; r.day = clock.today(); run.learned.push(k); }
 
-const LOOKALIKE = { a: ['o'], o: ['a'], i: ['ko'], ko: ['i'], u: ['e'], e: ['u'], ka: ['ke'], ke: ['ka'], ki: ['ke'], ku: ['ko'] };
-export function makeOptions(s, k, rnd) {
-  const rowOf = ROWS.find(r => r.id === YOKAI[k].row).keys, others = KEYS.filter(x => x !== k);
-  const score = x => (s.k[x].seen ? 4 : 0) + (LOOKALIKE[k].includes(x) ? 2 : 0) + (rowOf.includes(x) ? 1.5 : 0) + rnd() * 3;
-  const top = others.map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
-  return shuffle([k, ...top], rnd);
+const SAME = { o: 'wo', wo: 'o' }; // を 和 お 唸起來一樣，聽音題不能放在一起
+export function makeOptions(s, k, rnd, { type = 'read', known = false } = {}) {
+  const rowOf = ROWS.find(r => r.id === YOKAI[k].row).keys, all = KEYS.filter(x => x !== k && !(type === 'listen' && SAME[k] === x)), seen = all.filter(x => s.k[x].seen);
+  const score = x => (s.k[x].seen ? 4 : 0) + (LOOKALIKE[k]?.has(x) ? s.k[k].lv > 1 ? 4 : 2 : 0) + (rowOf.includes(x) ? 1.5 : 0) + rnd() * 3;
+  return shuffle([k, ...(known && seen.length >= 3 ? seen : all).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1])], rnd);
 }
 
-export function nextQuestion(s, b, rnd) {
-  const pool = seenKeys(s), e = enemy(b);
-  let k; for (const r of b.retry) r.wait--;
+function pickKey(s, b, rnd) {
+  const e = enemy(b), pool = seenKeys(s), c = pool.filter(x => x !== b.last), from = c.length ? c : pool, w = k => need(s.k[k]);
+  for (const r of b.retry) r.wait--;
   const due = b.retry.findIndex(r => r.wait <= 0);
-  if (due >= 0 && (b.retry[due].k !== b.last || pool.length === 1)) k = b.retry.splice(due, 1)[0].k;
-  else {
-    const c = pool.filter(x => x !== b.last), from = c.length ? c : pool;
-    if (e.key && e.key !== b.last && rnd() < .7) k = e.key;
-    else k = weighted(from, x => weakness(s, x), rnd);
-  }
-  const st = s.k[k].streak, r = rnd(); let type = 'read';
-  if (st >= 5) type = r < .4 ? 'spell' : r < .75 ? 'listen' : 'read';
-  else if (st >= 1) type = r < .42 ? 'listen' : 'read';
-  if (b.type === 'boss' && e.hp <= e.max / 2 && st >= 1 && type === 'read' && rnd() < .6) type = 'listen';
-  if (!s.voice && type === 'listen') type = 'read';
-  b.last = k; b.q = { k, type, options: type === 'spell' ? null : makeOptions(s, k, rnd), cut: [] };
-  return b.q;
+  if (due >= 0 && (b.retry[due].k !== b.last || pool.length === 1)) return b.retry.splice(due, 1)[0].k;
+  if (b.run.mode === 'adv') return e.key && e.key !== b.last && rnd() < .3 ? e.key : weighted(from, w, rnd);
+  // 主線以這一行為主，混一點舊的；首領舊的比較多
+  if (!e.boss && e.key !== b.last && rnd() < .5) return e.key;
+  const row = from.filter(k => ROWS[b.run.ch].keys.includes(k)), old = from.filter(k => !row.includes(k));
+  return weighted(row.length && (!old.length || rnd() < (e.boss ? .55 : .8)) ? row : old, w, rnd);
 }
+function typeOf(s, b, k, rnd) {
+  const r = s.k[k], lv = Math.max(1, r.lv - (r.off ? 1 : 0)), x = rnd();
+  if (b.run.mode === 'story') return r.streak >= 1 && x < (enemy(b).boss ? .5 : .4) ? 'listen' : 'read';
+  return lv >= 3 ? x < .7 ? 'spell' : 'listen' : lv === 2 ? x < .5 ? 'listen' : 'read' : 'read';
+}
+export function nextQuestion(s, b, rnd) {
+  const k = pickKey(s, b, rnd), known = b.run.mode === 'adv', q = { k, type: typeOf(s, b, k, rnd), cut: [], fog: false, rush: b.rush }; b.rush = false;
+  if (b.chain && seenKeys(s).length >= 3) { // 連唸：一次好幾個，中途錯就停
+    q.type = 'read'; q.at = 0; q.seq = [k, ...draw(s, seenKeys(s).filter(x => x !== k), b.run.d > 3 || enemy(b).key === 'n' ? 2 : 1, rnd)]; b.chain = false;
+  }
+  if (b.fog) { b.fog--; if (!b.run.relics.includes('chochin')) { q.fog = true; if (q.type === 'listen') q.type = 'read'; } }
+  if (q.type === 'listen' && !s.voice) q.type = 'find';
+  q.options = q.type === 'spell' ? null : makeOptions(s, k, rnd, { type: q.type, known });
+  b.last = k; b.q = q; return q;
+}
+
+// 拼字：平文式和訓令式都算對，を 打 o 也算
+const ALT = { shi: ['si'], chi: ['ti'], tsu: ['tu'], fu: ['hu'], wo: ['o'], n: ['nn'] };
+export const spellOk = (k, t) => t === k || !!ALT[k]?.includes(t);
 
 const heal = (run, n) => { const h = Math.min(run.max, run.hp + n) - run.hp; run.hp += h; return h; };
-function strike(s, b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
-function hurt(s, b, ev, why) {
-  const run = s.run;
-  if (b.shield) { b.shield--; ev.push({ t: 'block' }); return; }
-  run.hp = Math.max(0, run.hp - 1); ev.push({ t: 'hurt', why });
-  if (run.relics.includes('kagami')) strike(s, b, 3, ev, 'mirror');
+function strike(b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
+function hurt(b, ev, why) {
+  const run = b.run; if (b.shield) { b.shield--; ev.push({ t: 'block' }); return; }
+  const n = why === 'cd' && run.d > 4 ? 2 : 1; // 五重以上，襲擊扣 2 點
+  run.hp = Math.max(0, run.hp - n); ev.push({ t: 'hurt', why, n }); if (run.relics.includes('kagami')) strike(b, 3, ev, 'mirror');
+}
+function move(s, b, ev) {
+  const e = enemy(b), m = nextMove(e); e.mi++; e.cd = e.cdMax; ev.push({ t: 'move', m });
+  if (m === 'claw') hurt(b, ev, 'cd'); else if (m === 'fog') b.fog = 2; else if (m === 'chain') b.chain = true; else if (m === 'rush') { if (b.run.mode === 'adv') b.rush = true; } else for (const k of s.team) charge(b.run, k, -2);
+}
+// 記錄一個假名的對錯與熟練度；冒險才會升級，一局最多升一級
+function grade(s, b, k, ok, used, ev) {
+  const r = s.k[k], run = b.run;
+  if (!ok) { r.miss++; r.streak = 0; run.miss++; r.weak = Math.min(6, r.weak + 2); r.xp = Math.max(0, r.xp - 1); b.retry.push({ k, wait: 2 }); return; }
+  r.ok++; r.streak++; run.ok++; r.weak = Math.max(0, r.weak - 1);
+  if (r.off) { if (--r.off) return; run.tuned.push(k); ev.push({ t: 'tuned', k }); }
+  r.day = clock.today(); if (run.mode !== 'adv' || r.lv > 3) return;
+  if (r.lv < 3 || b.q.type === 'spell' && used <= FAST) r.xp = Math.min(NEED[r.lv], r.xp + 1);
+  if (r.xp >= NEED[r.lv] && !run.up.includes(k)) { r.lv++; r.xp = 0; run.up.push(k); ev.push({ t: 'up', k, lv: r.lv }); }
 }
 
-// 回答一題，回傳要播放的事件
-export function answer(s, b, val) {
-  const run = s.run, { k } = b.q, r = s.k[k], ev = [], ok = val === k;
+// 回答一題，val 是 null 代表時間到。回傳要播放的事件；連唸還沒唸完時 partial 為真
+export function answer(s, b, val, rnd, used = 0) {
+  const run = b.run, q = b.q, { k } = q, ev = [], ok = val === k, special = isWeak(s.k[k]) || s.k[k].off;
+  grade(s, b, k, ok, used, ev);
+  if (ok && q.seq && q.at < q.seq.length - 1) { q.at++; q.k = b.last = q.seq[q.at]; q.cut = []; q.options = makeOptions(s, q.k, rnd, { known: run.mode === 'adv' }); return { ok, ev, partial: true }; }
   if (ok) {
-    r.ok++; r.streak++; run.ok++; b.combo++;
-    let dmg = 2 + run.atk + rowBonus(s.team).atk + (run.relics.includes('hannya') ? 1 : 0) + Math.min(3, Math.floor(b.combo / 3));
-    if (b.triple) { dmg *= 3; b.triple = false; }
+    b.combo++; const quick = run.mode === 'adv' && used <= limitOf(s, b) / 2;
+    let dmg = 2 + run.atk + bonus(s.team).atk + (run.relics.includes('hannya') ? 1 : 0) + Math.min(3, Math.floor(b.combo / 3)) + (quick ? 1 : 0) + (special && run.relics.includes('fude') ? 4 : 0);
+    dmg = (dmg + (q.seq ? 3 * (q.seq.length - 1) : 0)) * b.mult; b.mult = 1;
     if (run.relics.includes('taiko') && b.combo % 3 === 0) dmg += 3;
-    for (const t of s.team) run.charge[t] = Math.min(SKILL_COST, (run.charge[t] || 0) + 1);
-    ev.push({ t: 'ok', k }); strike(s, b, dmg, ev, 'attack');
+    for (const t of s.team) if (power(s.k[t])) charge(run, t, 1);
+    ev.push({ t: 'ok', k, quick }); strike(b, dmg, ev, 'attack');
   } else {
-    r.miss++; r.streak = 0; run.miss++; b.retry.push({ k, wait: 2 });
     if (b.bell) { b.bell = false; ev.push({ t: 'bell' }); } else b.combo = 0;
-    ev.push({ t: 'miss', k }); hurt(s, b, ev, 'miss');
+    ev.push({ t: 'miss', k }); hurt(b, ev, 'miss');
   }
   const e = enemy(b);
-  if (b.burn && e.hp > 0) { b.burn--; strike(s, b, 3, ev, 'burn'); }
-  if (e.cdMax && e.hp > 0 && run.hp > 0 && --e.cd <= 0) { e.cd = e.cdMax; hurt(s, b, ev, 'cd'); }
-  return { ok, ev, ...outcome(s, b) };
+  if (b.burn && e.hp > 0) { b.burn--; strike(b, 3, ev, 'burn'); }
+  if (e.cdMax && e.hp > 0 && run.hp > 0 && --e.cd <= 0) move(s, b, ev);
+  return { ok, ev, ...outcome(b) };
 }
-
-export function outcome(s, b) {
+export function outcome(b) {
   if (enemy(b).hp <= 0) return { down: true, won: b.i === b.waves.length - 1, lost: false };
-  return { down: false, won: false, lost: s.run.hp <= 0 };
+  return { down: false, won: false, lost: b.run.hp <= 0 };
 }
+export function nextWave(b) { b.i++; b.fog = 0; b.rush = b.chain = false; }
 
-export const canSkill = (s, b, k) => (s.run.charge[k] || 0) >= SKILL_COST && enemy(b).hp > 0 && !(k === 'e' && (!b.q?.options || b.q.cut.length));
+const has = (k, t) => effects(k, 4).some(f => f[0] === t);
+export const canSkill = (s, b, k) => power(s.k[k]) > 0 && (b.run.charge[k] || 0) >= SKILL_COST && enemy(b).hp > 0 && !!b.q && !(has(k, 'cut') && b.q.cut.length);
 export function useSkill(s, b, k, rnd) {
   if (!canSkill(s, b, k)) return null;
-  const run = s.run, ev = [{ t: 'skill', k }], e = enemy(b); run.charge[k] = 0;
-  switch (k) {
-    case 'a': strike(s, b, 6, ev, 'skill'); break;
-    case 'i': strike(s, b, 3, ev, 'skill'); if (e.cdMax) e.cd += 2; break;
-    case 'u': strike(s, b, 3, ev, 'skill'); heal(run, 1); break;
-    case 'e': b.q.cut = shuffle(b.q.options.filter(x => x !== b.q.k), rnd).slice(0, 2); break;
-    case 'o': b.triple = true; break;
-    case 'ka': heal(run, 2); break;
-    case 'ki': b.burn += 3; break;
-    case 'ku': b.combo += 3; break;
-    case 'ke': b.shield++; break;
-    case 'ko': for (const t of s.team) if (t !== 'ko') run.charge[t] = Math.min(SKILL_COST, (run.charge[t] || 0) + 2); break;
+  const run = b.run, ev = [{ t: 'skill', k }], e = enemy(b), q = b.q; run.charge[k] = 0;
+  for (let [t, n] of effects(k, power(s.k[k]))) {
+    if (t === 'time' && run.mode !== 'adv') t = 'dmg';
+    if (t === 'dmg') strike(b, n, ev, 'skill'); else if (t === 'heal') heal(run, n); else if (t === 'delay') { if (e.cdMax) e.cd += n; }
+    else if (t === 'mult') b.mult = n; else if (t === 'burn') b.burn += n; else if (t === 'combo') b.combo += n; else if (t === 'shield') b.shield += n;
+    else if (t === 'charge') { for (const x of s.team) if (x !== k && power(s.k[x])) charge(run, x, n); } else if (t === 'time') ev.push({ t: 'time', n });
+    else if (t === 'calm') { b.fog = 0; b.rush = q.fog = false; ev.push({ t: 'calm' }); }
+    else if (t === 'cut') { if (!q.options) { q.type = 'read'; q.options = makeOptions(s, q.k, rnd, { known: run.mode === 'adv' }); } q.cut = shuffle(q.options.filter(x => x !== q.k), rnd).slice(0, 2); ev.push({ t: 'cut' }); }
   }
-  return { ev, ...outcome(s, b) };
+  return { ev, ...outcome(b) };
 }
 
-// 戰鬥勝利：累積答對夠多的妖怪會被收服
+// 戰鬥勝利：累積答對夠多的妖怪會被收服；打贏章末首領，整行都會跟你走
 export function winBattle(s, b) {
-  const run = s.run, got = [];
-  for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && r.ok >= CATCH_AT) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX) s.team.push(k); } }
+  const run = b.run, got = [], all = run.mode === 'story' && enemy(b).boss ? ROWS[run.ch].keys : [];
+  for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && (r.ok >= CATCH_AT || all.includes(k))) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX) s.team.push(k); } }
   const healed = run.relics.includes('sake') ? heal(run, 1) : 0;
   return { got, healed, relic: b.type === 'elite' };
 }
-
 export const relicChoices = (run, rnd) => shuffle(Object.keys(RELICS).filter(r => !run.relics.includes(r)), rnd).slice(0, 3);
 export function takeRelic(run, id) { run.relics.push(id); if (id === 'omamori') { run.max++; heal(run, 2); } }
 export function rest(run, how) { if (how === 'tea') heal(run, 3); else run.atk++; }
+export const eventId = rnd => pick(Object.keys(EVENTS), rnd);
+export function event(s, run, act, rnd) {
+  if (act === 'fill') { for (const k of s.team) if (power(s.k[k])) charge(run, k, SKILL_COST); return '夥伴的技能都充滿了。'; }
+  if (act === 'heal') { heal(run, 2); return '井水很甜，回復了 2 點魂。'; }
+  if (act === 'dice') { if (rnd() < .5) { run.atk++; return '贏了，攻擊 +1。'; } run.hp = Math.max(1, run.hp - 1); return '輸了，少 1 點魂。'; }
+  if (act === 'buy') { const id = relicChoices(run, rnd)[0]; if (run.hp < 2 || !id) return '小販搖搖頭，走掉了。'; run.hp--; takeRelic(run, id); return `得到${RELICS[id].name}：${RELICS[id].text}。`; }
+  if (act === 'slow') { run.slow += .5; return '時間好像變慢了一點。'; }
+  if (act === 'combo') { run.combo = 4; return '弦調好了，下一場從 4 連擊開始。'; }
+  return '你繼續趕路。';
+}
 
 // ── 存檔碼：短字串＋檢查碼，手機電腦之間複製貼上 ──
 const sum = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h.toString(36).slice(-4).padStart(4, '0'); };
+const V1_KEYS = ['a', 'i', 'u', 'e', 'o', 'ka', 'ki', 'ku', 'ke', 'ko'], num = x => parseInt(x, 36) || 0;
 export function encode(s) {
-  const body = [s.nights, s.wins, s.intro, s.team.map(k => KEYS.indexOf(k)).join('') || '-', ...KEYS.map(k => { const r = s.k[k]; return [r.seen + r.caught * 2, Math.min(r.ok, 999), Math.min(r.miss, 999), Math.min(r.streak, 99)].map(n => n.toString(36)).join('.'); })].join('_');
-  return `YORU1-${body}-${sum(body)}`;
+  const ks = seenKeys(s).map(k => { const r = s.k[k]; return [k, ...[r.seen + r.caught * 2, Math.min(r.ok, 9999), Math.min(r.miss, 9999), Math.min(r.streak, 999), r.lv, r.xp, r.weak, r.off, r.day].map(n => n.toString(36))].join('.'); });
+  const body = [s.nights, s.wins, s.intro, s.tier, s.team.join('.') || '-', Object.entries(s.ch).map(([id, n]) => id + n).join('.') || '-', ...ks].join('_');
+  return `YORU2-${body}-${sum(body)}`;
 }
 export function decode(text) {
-  const m = /YORU1-([0-9a-z._-]+)-([0-9a-z]{4})/.exec(String(text).replace(/\s+/g, ''));
-  if (!m || sum(m[1]) !== m[2]) return null;
-  const [n, w, intro, team, ...ks] = m[1].split('_'), s = newSave();
-  s.nights = +n || 0; s.wins = +w || 0; s.intro = +intro || 0;
-  ks.forEach((t, i) => { if (!KEYS[i]) return; const [f, ok, miss, streak] = t.split('.').map(x => parseInt(x, 36) || 0); s.k[KEYS[i]] = { seen: f & 1, caught: f >> 1, ok, miss, streak }; });
-  s.team = team === '-' ? [] : [...team].map(i => KEYS[+i]).filter(k => k && s.k[k].caught).slice(0, TEAM_MAX);
+  const m = /YORU([12])-([0-9a-z._-]+)-([0-9a-z]{4})/.exec(String(text).replace(/\s+/g, ''));
+  if (!m || sum(m[2]) !== m[3]) return null;
+  const f = m[2].split('_'), s = newSave(); s.nights = +f[0] || 0; s.wins = +f[1] || 0; s.intro = +f[2] || 0;
+  if (m[1] === '1') {
+    f.slice(4).forEach((t, i) => { if (!V1_KEYS[i]) return; const [g, ok, miss, streak] = t.split('.').map(num); s.k[V1_KEYS[i]] = { ...blank(), seen: g & 1, caught: g >> 1, ok, miss, streak }; });
+    s.team = f[3] === '-' ? [] : [...f[3]].map(i => V1_KEYS[+i]); s.team = s.team.filter(k => k && s.k[k].caught).slice(0, TEAM_MAX); return migrate(s);
+  }
+  s.tier = Math.max(1, Math.min(TIER_MAX, +f[3] || 1));
+  for (const t of f.slice(6)) { const [k, ...v] = t.split('.'); if (!s.k[k]) continue; const [g, ok, miss, streak, lv, xp, weak, off, day] = v.map(num); s.k[k] = { seen: g & 1, caught: g >> 1, ok, miss, streak, lv: Math.min(4, lv), xp, weak, off, day }; }
+  if (f[5] && f[5] !== '-') for (const t of f[5].split('.')) { const c = /^([a-z]+)(\d+)$/.exec(t); if (c) s.ch[c[1]] = +c[2]; }
+  s.team = (f[4] || '-').split('.').filter(k => s.k[k]?.caught).slice(0, TEAM_MAX);
   return s;
 }
