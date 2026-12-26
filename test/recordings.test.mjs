@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs'; import { voiceRange } from '../js/recordings.js'; import { KEYS } from '../js/data.js';
+import { existsSync } from 'node:fs'; import { voiceRange } from '../tools/recordings.mjs'; import { KEYS } from '../js/data.js';
 test('每個假名和妖怪名字都有音檔', () => KEYS.forEach(k => [k, 'n_' + k].forEach(n => assert.ok(existsSync(new URL(`../assets/voice/${n}.mp3`, import.meta.url)), n))));
 test('剪空白時保留開頭的小聲子音', () => {
   const sr = 48000, d = new Float32Array(sr).map(() => (Math.random() - .5) * .0004);

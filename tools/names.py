@@ -43,9 +43,9 @@ class Mora:
 def build(spec, bank):
     sp, ap, v, f, raw = [], [], [], [], []; items = [m.split(':') for m in spec.split()]; prev = None
     for i, (k, pitch) in enumerate(items):
-        last = i == len(items) - 1; ms = 210 if last else 150; tgt = (HIGH if pitch == 'H' else LOW) * (1 - .018 * i)
+        last = i == len(items) - 1; ms = 230 if last else 170; tgt = (HIGH if pitch == 'H' else LOW) * (1 - .018 * i)
         if k == 'Q':
-            n = int(115 / HOP); S = np.full((n, sp[-1].shape[1]), 1e-12); A = np.ones_like(S); V = np.zeros(n, bool)
+            n = int(170 / HOP); S = np.full((n, sp[-1].shape[1]), 1e-12); A = np.ones_like(S); V = np.zeros(n, bool)
         elif k == '-':
             n = int(ms / HOP); S = np.repeat(sp[-1][-1:], n, 0); A = np.repeat(ap[-1][-1:], n, 0); V = np.ones(n, bool)
         elif k[0] in STOPS:
@@ -53,7 +53,7 @@ def build(spec, bank):
             lead = int(round((hush + len(c) / SR * 1000) / HOP)); pre = np.full((lead, m.sp.shape[1]), 1e-12)
             raw.append(((sum(map(len, sp)) + lead) * HOP / 1000, c)); S = np.vstack([pre, m.sp[j]]); A = np.vstack([np.ones_like(pre), m.ap[j]]); V = np.r_[np.zeros(lead, bool), np.ones(len(j), bool)]
         else:
-            m = bank[k]; j = m.take(ms, 0 if k in 'aiueo' and i else 70); S, A, V = m.sp[j], m.ap[j], m.v[j].copy()
+            m = bank[k]; z = k[0] == 'z'; j = m.take(ms + 40 * (k[0] in 'zmbdgr'), 0 if k in 'aiueo' and i else 110 if z else 70); S, A, V = m.sp[j], m.ap[j], m.v[j].copy()
             if k in ('a', 'i', 'u', 'e', 'o', 'n') and i: V[:] = True
         if prev and k not in ('Q', '-') and prev != 'Q' and k[0] not in STOPS:  # 接點 30ms 漸變，避免一格一格的感覺
             w = min(6, len(S) // 3)

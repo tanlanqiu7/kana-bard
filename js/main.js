@@ -241,7 +241,7 @@ function settings() {
   const sw = (k, t) => `<button class="switch" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${!!S[k]}"><span>${t}</span><i></i></button>`;
   open(`<h2>怎麼玩</h2><ul class="list"><li><b>答對</b>攻擊妖怪，連對越多打得越痛。</li><li><b>答錯</b>少 1 點魂，那個假名很快會再出現。</li><li><b>收服</b>同一個假名累積答對 3 次，打贏後就會收服。</li><li><b>夥伴</b>每答對 4 題可以用一次技能，點下方的妖怪。</li><li><b>鍵盤</b>1～4 選答案，空白鍵重聽，Enter 繼續。</li></ul>
     <h3>聲音</h3>${sw('voice', '假名發音')}${sw('sfx', '三味線與音效')}${btn('say', '試聽 あ', 'small', 'a')}
-    <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。假名發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0，已剪去空白並調整音量）。部分妖怪名字：Open JTalk，HTS Voice “Mei”（名古屋工業大學，CC BY 3.0）。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
+    <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0），已剪去空白並調整音量；妖怪名字除了鬼和狐，是用單音錄音拼接、調整音高與長度而成。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
 }
 
 // ── 操作 ──
