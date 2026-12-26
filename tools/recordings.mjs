@@ -1,24 +1,24 @@
 // 把 Fukujinzuke 的真人錄音（Lingua Libre／Wikimedia Commons，CC BY 4.0）剪好、調整音量，放進 assets/voice
 // 用法：node tools/recordings.mjs <暫存資料夾> [檔名…]（需要 ffmpeg；原始檔沒下載過才會去抓，來源網站限速很嚴）
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createHash } from 'node:crypto';
 
 
-// 檔名: [Commons 的檔案目錄, 錄音的詞]。n_ 開頭是妖怪名字
+// 檔名: 錄音的詞。n_ 開頭是妖怪名字（整個詞有錄音的才列；其他由 names.py 用單音拼）
 const RECORDINGS = {
-  a: ['a/a4', 'あ'],
-  i: ['2/2e', 'い'],
-  u: ['4/49', 'う'],
-  e: ['4/40', 'え'],
-  o: ['5/5b', 'お'],
-  ka: ['f/f8', 'か'],
-  ki: ['8/8c', 'き'],
-  ku: ['d/d0', 'く'],
-  ke: ['a/ae', 'け'],
-  ko: ['8/84', 'こ'],
-  n_o: ['2/2d', 'おに'],
-  n_ki: ['a/a5', '狐'],
+  a: 'あ', i: 'い', u: 'う', e: 'え', o: 'お',
+  ka: 'か', ki: 'き', ku: 'く', ke: 'け', ko: 'こ',
+  sa: 'さ', shi: 'し', su: 'す', se: 'せ', so: 'そ',
+  ta: 'た', chi: 'ち', tsu: 'つ', te: 'て', to: 'と',
+  na: 'な', ni: 'に', nu: 'ぬ', ne: 'ね', no: 'の',
+  ha: 'は', hi: 'ひ', fu: 'ふ', he: 'へ', ho: 'ほ',
+  ma: 'ま', mi: 'み', mu: 'む', me: 'め', mo: 'も',
+  ya: 'や', yu: 'ゆ', yo: 'よ', ra: 'ら', ri: 'り',
+  ru: 'る', re: 'れ', ro: 'ろ', wa: 'わ', wo: 'を',
+  n: 'ん',
+  n_o: 'おに', n_ki: '狐', n_n: 'ん',
 };
-const url = ([dir, word]) => `https://upload.wikimedia.org/wikipedia/commons/${dir}/LL-Q5287_%28jpn%29-Fukujinzuke-${encodeURIComponent(word)}.wav`;
+// Commons 的目錄是檔名的 md5
+const url = word => { const f = `LL-Q5287_(jpn)-Fukujinzuke-${word}.wav`, h = createHash('md5').update(f).digest('hex'); return `https://upload.wikimedia.org/wikipedia/commons/${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(f)}`; };
 
 // 找出人聲的範圍（回傳取樣點起訖）與音量倍率。前後多留一點，避免切掉 k 的爆破音
 export function voiceRange(d, sr) {
@@ -45,6 +45,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', '1', '-ar', sr, '-f', 'f32le', '-']), d = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
     const { from, to, gain } = voiceRange(d, sr), out = d.slice(from, to), fade = sr * .008; out.forEach((x, i) => { out[i] = x * gain * Math.min(1, i / fade, (out.length - 1 - i) / fade); });
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', sr, '-ac', '1', '-i', '-', '-b:a', '96k', fileURLToPath(new URL(`../assets/voice/${id}.mp3`, import.meta.url))], { input: Buffer.from(out.buffer) });
-    console.log(id, r[1], (out.length / sr).toFixed(2) + ' 秒', '×' + gain.toFixed(1));
+    console.log(id, r, (out.length / sr).toFixed(2) + ' 秒', '×' + gain.toFixed(1));
   }
 }
