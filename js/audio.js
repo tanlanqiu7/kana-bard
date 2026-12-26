@@ -1,9 +1,11 @@
-// 發音都是內建音檔（Fukujinzuke 的真人錄音，見 README）；三味線聲用程式合成。
-import { KEYS, YOKAI } from './data.js';
+// 發音都是內建音檔（Fukujinzuke 的真人錄音，見 README）；三味線聲用程式合成。音檔用到才載。
+import { YOKAI } from './data.js';
 let ctx, bus, voiceNode; const buf = {}, raw = {};
 export const audio = { voice: true, sfx: true };
 
-for (const k of KEYS) for (const n of [k, 'n_' + k]) raw[n] = fetch(`assets/voice/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => null);
+const fetchVoice = n => raw[n] ||= fetch(`assets/voice/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => { delete raw[n]; return null; });
+export const preload = keys => keys.forEach(fetchVoice);
+const voice = n => ctx && (buf[n] ||= fetchVoice(n).then(a => a && new Promise((ok, no) => { const p = ctx.decodeAudioData(a.slice(0), ok, no); p?.catch?.(() => {}); })).catch(() => null).then(b => { if (!b) delete buf[n]; return b; }));
 
 // iPhone 等瀏覽器要先有觸碰才准出聲：每次觸碰都確認聲音是醒著的
 export function unlock() {
@@ -11,17 +13,18 @@ export function unlock() {
     if (!ctx) {
       if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhone 靜音鍵開著也能聽發音
       ctx = new (window.AudioContext || window.webkitAudioContext)(); bus = ctx.createDynamicsCompressor(); bus.connect(ctx.destination);
-      for (const n in raw) buf[n] = raw[n].then(a => a && new Promise((ok, no) => { const p = ctx.decodeAudioData(a, ok, no); p?.catch?.(() => {}); })).catch(() => null);
     }
     if (ctx.state !== 'running') ctx.resume();
   } catch { /* 沒有聲音也能玩 */ }
 }
 
-function speak(text) { try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* 略 */ } }
+function speak(text) { return new Promise(r => { try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .8; u.onend = u.onerror = r; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { r(); } }); }
 
+let turn = 0;
 export async function say(k, name = false) {
   if (!audio.voice) return;
-  const id = name ? 'n_' + k : k, b = await buf[id];
+  const id = name ? 'n_' + k : k, me = ++turn, b = await voice(id);
+  if (me !== turn) return;
   if (!b) return speak(name ? YOKAI[k].yomi : YOKAI[k].kana);
   try { voiceNode?.stop(); } catch { /* 已停止 */ }
   const s = voiceNode = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1.25; s.buffer = b; s.connect(g).connect(bus); s.start();
