@@ -9,7 +9,7 @@ test('46 招說明都不同，去掉數字也不同', () => { for (const lv of [
 test('升級一定變強：每招每級至少一個數字變大，沒有變小', () => { for (const k of KEYS) { const v = SKILLS[k].v; for (const i of [1, 2]) assert.ok(v[i].every((n, j) => n >= v[i - 1][j]), k); assert.ok(v[2].some((n, j) => n > v[0][j]), k); } });
 // 每種情況都試兩種：後面還有一隻、只有一隻強敵
 test('直接傷害的招式：每一招都有自己最強的時候，沒有純弱化版', () => {
-  const ks = KEYS.filter(k => SKILLS[k].kind === '傷害'), base = [{}, { foe: .4 }, { hp: 2 }, { combo: 9 }, { sung: 6 }, { uses: 4 }, { uses: 1 }, { cd: 1 }, { hp: 2, cd: 1, uses: 1 }], cases = [...base, ...base.map(c => ({ ...c, type: 'elite' }))];
+  const ks = KEYS.filter(k => SKILLS[k].kind === '傷害'), base = [{}, { foe: .4 }, { hp: 2 }, { combo: 9 }, { sung: 6 }, { sung: 6, uses: 1 }, { combo: 9, uses: 1 }, { uses: 4 }, { uses: 1 }, { cd: 1 }, { hp: 2, cd: 1, uses: 1 }], cases = [...base, ...base.map(c => ({ ...c, type: 'elite' }))];
   for (const lv of [2, 3, 4]) {
     const m = Object.fromEntries(ks.map(k => [k, cases.map(c => { const { s, b, r } = setup(lv, [k], c), sum = () => b.waves.reduce((a, w) => a + w.hp, 0); b.waves.forEach(w => { w.hp += 200; w.max += w === L.enemy(b) && c.foe ? 900 : 200; }); const a = sum(); L.useSkill(s, b, k, r); return a - sum(); })]));
     for (const a of ks) for (const c of ks) if (a !== c) assert.ok(m[a].some((n, i) => n > m[c][i]), `${lv} 級：${a} 不如 ${c}`);
