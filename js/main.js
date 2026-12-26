@@ -102,7 +102,7 @@ function teach(k) {
   const y = YOKAI[k];
   show('teach', `<div class="view"></div><section class="paper lesson"><p class="eyebrow">新的妖怪擋在路上</p>
     <div class="who">${img(k)}<h2 class="tate" lang="ja"><ruby>${y.name}<rt>${y.yomi}</rt></ruby></h2></div>
-    <div class="glyph">${strokes(k)}<div><strong class="romaji">${k}</strong><button class="btn hear" data-act="say" data-arg="${k}">${SOUND}聽發音</button><button class="btn small" data-act="redraw">再寫一次</button></div></div>
+    <div class="glyph">${strokes(k)}<div><strong class="romaji">${k}</strong><button class="btn hear" data-act="say" data-arg="${k}">${SOUND}聽發音</button><button class="btn small" data-act="sayname" data-arg="${k}">聽名字</button><button class="btn small" data-act="redraw">再寫一次</button></div></div>
     <p class="how">${y.say}</p><p class="memo">${y.memo}</p>
     ${btn('learned', '記住了，開打', 'main', k)}</section>`);
   hearLesson(k);
@@ -116,7 +116,7 @@ function battle() {
   show('battle', `${bar(S.run)}
     <div class="scene ${boss ? 'is-boss' : ''}" style="--x:${sceneX()}%">
       <div class="foe ${e.elite ? 'elite' : ''}">${img(boss ? 'boss' : e.key)}</div>${img('hero', 'hero')}
-      <div class="plate tate" lang="ja">${boss ? '餓者髑髏' : y.name}</div>
+      ${boss ? '<div class="plate"><span class="tate" lang="ja">餓者髑髏</span></div>' : `<button class="plate" data-act="sayname" data-arg="${e.key}" aria-label="重聽妖怪名字 ${y.name}"><span class="tate" lang="ja">${y.name}</span>${SOUND}</button>`}
       <div class="foebar"><div class="hp"><i style="width:${e.hp / e.max * 100}%"></i></div><span class="num">${e.hp}</span>${e.cdMax ? `<span class="cd"></span>` : ''}${boss ? '' : '<span class="seal"></span>'}</div>
       <div class="combo"></div><div class="fx"></div>
       ${B.waves.length > 1 ? `<div class="count">第 ${B.i + 1}／${B.waves.length} 隻</div>` : ''}
@@ -193,7 +193,7 @@ function won() {
 let sealNext;
 function sealed(list, next) {
   const [k, ...restK] = list, y = YOKAI[k]; sealNext = () => restK.length ? sealed(restK, next) : next(); sfx.seal();
-  show('sealed', `<div class="view"></div><section class="paper"><p class="eyebrow">收進百鬼繪卷</p><div class="catch">${img(k)}<span class="stamp">封</span></div><h2 lang="ja"><ruby>${y.name}<rt>${y.yomi}</rt></ruby></h2><p>你拿回了 ${jp(y.kana, 'big')} <strong>${k}</strong></p>
+  show('sealed', `<div class="view"></div><section class="paper"><p class="eyebrow">收進百鬼繪卷</p><div class="catch">${img(k)}<span class="stamp">封</span></div><h2 lang="ja"><ruby>${y.name}<rt>${y.yomi}</rt></ruby></h2>${btn('sayname', SOUND + '聽名字', 'small', k)}<p>你拿回了 ${jp(y.kana, 'big')} <strong>${k}</strong></p>
     <p class="skillbox"><b>${y.skill.name}</b>${y.skill.text}${S.team.includes(k) ? '<br>牠加入了同行的隊伍。' : '<br>隊伍已滿，可以在百鬼繪卷裡換人。'}</p>${btn('sealnext', '繼續', 'main')}</section>`); setTimeout(() => screen === 'sealed' && say(k, true), 700);
 }
 function finish(win, got = []) {
@@ -255,7 +255,7 @@ const ACT = {
   wipe: () => open(`<h2>清除所有進度？</h2><p>假名、妖怪和夜數都會歸零，沒辦法復原。建議先複製存檔碼。</p><div class="row">${btn('wipeyes', '清除')}${btn('close', '取消', 'main')}</div>`), wipeyes: () => { S = L.newSave(); syncAudio(); save(); close(); home(); },
   toggle: k => { S[k] = S[k] ? 0 : 1; syncAudio(); save(); $(`.switch[data-arg=${k}]`, modal).setAttribute('aria-checked', !!S[k]); },
   node: r => enter(+r), relic: r => { L.takeRelic(S.run, r); sfx.seal(); done(); }, rest: h => { L.rest(S.run, h); sfx.skill(); done(); },
-  say: k => { if (!audio.voice) return toast('發音目前是關閉的，可以在說明設定裡打開。'); say(k); }, sayname: k => say(k, true), redraw: (_, el) => redraw(el.closest('.glyph')),
+  say: k => { if (!audio.voice) return toast('發音目前是關閉的，可以在說明設定裡打開。'); say(k); }, sayname: k => { if (!audio.voice) return toast('發音目前是關閉的，可以在說明設定裡打開。'); say(k, true); }, redraw: (_, el) => redraw(el.closest('.glyph')),
   learned: k => { L.learn(S, k); save(); battle(); intro(YOKAI[k].name, () => ask()); }, answer: v => resolve(v), next: () => { const f = pendingNext; pendingNext = null; f?.(); }, sealnext: () => sealNext(),
   cant: () => { if (busy) return; $('.ofuda').outerHTML = `<div class="ofuda latin">${B.q.k}</div>`; $('.ask .q div:last-child').innerHTML = '<p>這是哪個假名？</p>'; }, unknown: () => toast('還沒遇到牠。每一夜最多會出現 5 隻新妖怪。'),
 };
