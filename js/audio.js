@@ -1,4 +1,4 @@
-// 發音優先用真人錄音，第一次連線後存在瀏覽器裡；載不到時改用內建合成語音。三味線聲用程式合成。
+// 假名發音是內建的真人錄音；少數妖怪名字先從 Wikimedia Commons 載入，載不到時用內建合成語音。三味線聲用程式合成。
 import { KEYS, YOKAI } from './data.js';
 import { RECORDINGS, recordingUrl, voiceRange } from './recordings.js';
 let ctx, bus, voiceNode, said = 0; const buf = {}, raw = {};

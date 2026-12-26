@@ -1,16 +1,6 @@
 // 日文真人錄音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0）
-// [Commons 的檔案目錄, 錄音的詞]。n_ 開頭是妖怪名字；沒列出的名字用 assets/voice 的合成語音
+// [Commons 的檔案目錄, 錄音的詞]。假名的錄音已收在 assets/voice，這裡只剩還沒收進來的妖怪名字
 export const RECORDINGS = {
-  a: ['a/a4', 'あ'],
-  i: ['2/2e', 'い'],
-  u: ['4/49', 'う'],
-  e: ['4/40', 'え'],
-  o: ['5/5b', 'お'],
-  ka: ['f/f8', 'か'],
-  ki: ['8/8c', 'き'],
-  ku: ['d/d0', 'く'],
-  ke: ['a/ae', 'け'],
-  ko: ['8/84', 'こ'],
   n_o: ['2/2d', 'おに'],
   n_ki: ['a/a5', '狐'],
 };

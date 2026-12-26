@@ -11,5 +11,5 @@ def out(name,text,speed):
     subprocess.run(['ffmpeg','-v','error','-y','-i',f'assets/voice/{name}.wav','-ar','44100','-b:a','64k',f'assets/voice/{name}.mp3'],check=True)
     print(name,text,pyopenjtalk.g2p(text),sr,round(len(x)/sr,2))
 for k in K:
-    out(k,K[k],0.32 if k in 'iu' else 0.5); out('n_'+k,R[k],0.85)
+    if k not in ('o','ki'): out('n_'+k,R[k],0.85)  # 假名、鬼、狐用真人錄音，見 tools/recordings.mjs
     print('  kanji reading', pyopenjtalk.g2p(N[k],kana=True))

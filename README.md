@@ -12,12 +12,12 @@
 - `js/logic.js`：遊戲規則，`npm test` 會檢查規則與難度
 - `js/main.js`、`css/style.css`：畫面
 - `tools/art/`：角色與場景的繪圖程式，`node tools/art/build.mjs` 重新產生圖片（需要 Playwright）
-- `tools/voice.py`、`tools/fonts.py`：產生發音檔與字型子集。改了畫面文字後要重跑字型
+- `tools/recordings.mjs`、`tools/voice.py`、`tools/fonts.py`：產生真人發音、合成發音與字型子集。改了畫面文字後要重跑字型
 
 ## 素材來源
 
 - 筆順：[KanjiVG](https://kanjivg.tagaini.net)，© Ulrich Apel，CC BY-SA 3.0
-- 假名發音：[Fukujinzuke](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%86.wav)，Lingua Libre／Wikimedia Commons，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。播放時剪去前後空白並調整音量。清單在 `js/recordings.js`
-- 部分妖怪名字與備用發音：Open JTalk，HTS Voice “Mei”，© 名古屋工業大學，CC BY 3.0
+- 假名發音：[Fukujinzuke](https://commons.wikimedia.org/wiki/File:LL-Q5287_(jpn)-Fukujinzuke-%E3%81%86.wav)，Lingua Libre／Wikimedia Commons，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。「鬼」「狐」的名字也是。已剪去前後空白並調整音量，處理方式在 `tools/recordings.mjs`
+- 其他妖怪名字：Open JTalk，HTS Voice “Mei”，© 名古屋工業大學，CC BY 3.0
 - 字型：Yuji Boku、Klee One、LXGW WenKai TC（子集），SIL Open Font License 1.1
 - 妖怪、角色與場景：本專案原創
