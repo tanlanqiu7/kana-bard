@@ -30,7 +30,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid var(--kin); ou
 /* 首頁 */
 .home .view { background-position: 82% 0; background-size: auto 78%; background-repeat: no-repeat; background-color: #8f9a6b; }
 .home h1 { position: absolute; right: 22px; top: calc(26px + var(--safe-t)); background: var(--gofun); border: var(--ink); box-shadow: inset 0 0 0 4px var(--gofun), inset 0 0 0 5.5px var(--shu); writing-mode: vertical-rl; font-size: clamp(46px, 8.4vh, 78px); line-height: 1; padding: .36em .26em; letter-spacing: .06em; }
-.home .hero { position: absolute; left: 50%; bottom: 236px; height: min(46vh, 420px); transform: translateX(-72%); }
+.home .hero { position: absolute; left: 50%; bottom: 236px; height: min(46vh, 420px); transform: translateX(-62%); }
 .band { margin-top: auto; background: var(--paper); border-top: var(--ink); padding: 18px 20px 20px; display: grid; gap: 12px; position: relative; }
 .band .lead { font-size: 18px; } .band .row .btn { padding: 8px 10px; font-size: 18px; }
 
