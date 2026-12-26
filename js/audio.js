@@ -1,9 +1,31 @@
-// 發音用內建音檔，所以手機沒有日文語音也聽得到；三味線聲用程式合成。
+// 發音優先用真人錄音，第一次連線後存在瀏覽器裡；載不到時改用內建合成語音。三味線聲用程式合成。
 import { KEYS, YOKAI } from './data.js';
-let ctx, bus, voiceNode; const buf = {}, raw = {};
+import { RECORDINGS, recordingUrl, voiceRange } from './recordings.js';
+let ctx, bus, voiceNode, said = 0; const buf = {}, raw = {};
 export const audio = { voice: true, sfx: true };
 
 for (const k of KEYS) for (const n of [k, 'n_' + k]) raw[n] = fetch(`assets/voice/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => null);
+
+// 真人錄音：一次抓 3 個，抓過的留在瀏覽器快取
+const rec = {}, recBuf = {}, wake = {};
+async function grab(url) {
+  let store; try { store = await caches.open('kana-voice-1'); const hit = await store.match(url); if (hit) return hit.arrayBuffer(); } catch { /* 沒有快取功能就直接抓 */ }
+  const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+  try { await store?.put(url, r.clone()); } catch { /* 空間不足也沒關係 */ }
+  return r.arrayBuffer();
+}
+for (const id in RECORDINGS) rec[id] = new Promise(r => { wake[id] = r; });
+const queue = Object.keys(RECORDINGS);
+const lane = async () => { for (let id; (id = queue.shift());) wake[id](await grab(recordingUrl(id)).catch(() => null)); };
+lane(); lane(); lane();
+
+const decode = a => new Promise((ok, no) => { const p = ctx.decodeAudioData(a, ok, no); p?.catch?.(() => {}); });
+function tidy(b) {
+  const d = b.getChannelData(0), r = voiceRange(d, b.sampleRate); if (!r) return null;
+  const out = ctx.createBuffer(1, r.to - r.from, b.sampleRate), o = out.getChannelData(0), f = Math.round(b.sampleRate * .008);
+  for (let i = 0; i < o.length; i++) o[i] = d[r.from + i] * r.gain * Math.min(1, i / f, (o.length - 1 - i) / f);
+  return out;
+}
 
 // iPhone 等瀏覽器要先有觸碰才准出聲：每次觸碰都確認聲音是醒著的
 export function unlock() {
@@ -11,7 +33,8 @@ export function unlock() {
     if (!ctx) {
       if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhone 靜音鍵開著也能聽發音
       ctx = new (window.AudioContext || window.webkitAudioContext)(); bus = ctx.createDynamicsCompressor(); bus.connect(ctx.destination);
-      for (const n in raw) buf[n] = raw[n].then(a => a && new Promise((ok, no) => { const p = ctx.decodeAudioData(a, ok, no); p?.catch?.(() => {}); })).catch(() => null);
+      for (const n in raw) buf[n] = raw[n].then(a => a && decode(a)).catch(() => null);
+      for (const n in rec) recBuf[n] = rec[n].then(a => a && decode(a)).then(b => b && tidy(b)).catch(() => null);
     }
     if (ctx.state !== 'running') ctx.resume();
   } catch { /* 沒有聲音也能玩 */ }
@@ -21,7 +44,9 @@ function speak(text) { try { const u = new SpeechSynthesisUtterance(text); u.lan
 
 export async function say(k, name = false) {
   if (!audio.voice) return;
-  const id = name ? 'n_' + k : k, b = await buf[id];
+  const id = name ? 'n_' + k : k, turn = ++said;
+  const b = await Promise.race([recBuf[id], new Promise(r => setTimeout(r, 1500))]) || await buf[id];
+  if (turn !== said) return; // 等待時又點了別的聲音
   if (!b) return speak(name ? YOKAI[k].yomi : YOKAI[k].kana);
   try { voiceNode?.stop(); } catch { /* 已停止 */ }
   const s = voiceNode = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1.25; s.buffer = b; s.connect(g).connect(bus); s.start();
