@@ -12,3 +12,7 @@ test('資料齊全，名字以那個假名開頭、沒有拗音', () => {
 test('筆順、圖和聲音檔都在', () => {
   for (const k of keys) { assert.ok(STROKES[k]?.length, k); for (const f of [`art/${k}.webp`, `voice/${k}.mp3`, `voice/n_${k}.mp3`]) assert.ok(has(f), f); } assert.ok(has('art/boss_n.webp'));
 });
+test('46 隻妖怪都有圖鑑介紹，長度適合手機，原創的有註明', async () => {
+  const { LORE } = await import('../js/lore.js'); assert.deepEqual(Object.keys(LORE), ['a', 'i', 'u', 'e', 'o', 'ka', 'ki', 'ku', 'ke', 'ko', ...keys]);
+  for (const [k, t] of Object.entries(LORE)) { assert.ok(t.length >= 70 && t.length <= 170, `${k} ${t.length}`); assert.ok(t.includes('\n') && !/[<>]/.test(t), k); } for (const k of ['ri', 'n']) assert.match(LORE[k], /本作原創/);
+});
