@@ -1,23 +1,63 @@
-// 妖怪技能與同行加成。每個效果後面三個數字，依序是熟練度 2、3、4 級時的威力。
+// 妖怪技能與同行加成
+// 46 招，每招一種玩法。v 是熟練度 2、3、4 級的數值；text 是說明；cast 是發動時做的事；
+// idle 為真時不能用（效果還在，再用也沒意義）。持續效果記在 b（這一場）或 e（這隻對手），由 logic.js 結算。
+const still = (x, f) => x.e.cdMax ? f() : x.hit([5, 7, 10][x.tier - 2]); // 拖延類碰上沒有招式的對手，改成傷害
 export const SKILLS = {
-  a: ['撒豆', ['dmg', 6, 9, 13]], i: ['纏繞', ['dmg', 3, 5, 7], ['delay', 2, 2, 3]], u: ['大浪', ['dmg', 3, 6, 9], ['heal', 1, 1, 2]], e: ['迷煙', ['cut', 2, 2, 2], ['dmg', 0, 3, 6]], o: ['金棒', ['mult', 3, 4, 5]],
-  ka: ['河童靈藥', ['heal', 2, 2, 3], ['dmg', 0, 3, 5]], ki: ['狐火', ['burn', 3, 4, 6]], ku: ['神風', ['combo', 3, 5, 7]], ke: ['毛盾', ['shield', 1, 1, 2], ['dmg', 0, 4, 5]], ko: ['回音', ['charge', 2, 2, 3], ['dmg', 0, 3, 5]],
-  sa: ['讀心', ['cut', 2, 2, 2], ['time', 0, 2, 3]], shi: ['盤繞', ['dmg', 4, 6, 9], ['delay', 1, 2, 2]], su: ['撒沙', ['dmg', 5, 8, 11], ['delay', 1, 1, 2]], se: ['山中捷徑', ['time', 4, 5, 7], ['combo', 1, 2, 3]], so: ['拉袖子', ['delay', 3, 4, 5], ['dmg', 0, 3, 5]],
-  ta: ['變身', ['mult', 2, 3, 4], ['heal', 0, 1, 1]], chi: ['山氣', ['burn', 2, 4, 5], ['delay', 1, 1, 2]], tsu: ['蛛網', ['delay', 3, 3, 4], ['dmg', 2, 5, 8]], te: ['掌中眼', ['cut', 2, 2, 2], ['combo', 0, 2, 4]], to: ['請吃豆腐', ['heal', 1, 2, 2], ['charge', 1, 1, 2]],
-  na: ['地震', ['dmg', 7, 10, 14]], ni: ['怪火', ['burn', 3, 5, 6]], nu: ['石牆', ['shield', 1, 2, 2]], ne: ['貓步', ['combo', 2, 4, 5], ['time', 2, 3, 4]], no: ['沒有臉', ['calm', 1, 1, 1], ['dmg', 4, 7, 10]],
-  ha: ['神獸智慧', ['cut', 2, 2, 2], ['heal', 0, 1, 1]], hi: ['大笑', ['combo', 3, 4, 6], ['delay', 1, 1, 2]], fu: ['兩張嘴', ['charge', 2, 2, 3], ['heal', 0, 1, 1]], he: ['蟹鉗', ['dmg', 6, 9, 13]], ho: ['撐傘', ['shield', 1, 1, 2], ['calm', 1, 1, 1]],
-  ma: ['翻枕頭', ['time', 5, 6, 8], ['dmg', 0, 3, 5]], mi: ['水流', ['dmg', 4, 6, 8], ['heal', 1, 1, 2]], mu: ['百足', ['dmg', 3, 4, 6], ['burn', 1, 2, 3]], me: ['換面', ['mult', 2, 3, 4], ['calm', 1, 1, 1]], mo: ['百目', ['time', 3, 4, 6], ['cut', 2, 2, 2]],
-  ya: ['引路', ['charge', 2, 2, 3], ['time', 2, 3, 4]], yu: ['冰封', ['time', 3, 4, 6], ['delay', 2, 2, 3]], yo: ['夜啼', ['combo', 2, 3, 5], ['dmg', 2, 4, 6]],
-  ra: ['落雷', ['dmg', 8, 11, 15]], ri: ['鈴聲', ['charge', 1, 2, 3], ['combo', 2, 2, 3]], ru: ['看家', ['shield', 1, 1, 2], ['heal', 0, 1, 1]], re: ['長壽', ['heal', 2, 3, 4]], ro: ['伸脖子', ['dmg', 5, 7, 10], ['delay', 1, 2, 2]],
-  wa: ['利爪', ['dmg', 7, 10, 13]], wo: ['八頭齊咬', ['dmg', 6, 9, 12], ['burn', 1, 1, 2]], n: ['終音', ['dmg', 5, 8, 12], ['heal', 1, 1, 2], ['charge', 1, 1, 2]],
+  // ── 直接打 ──
+  ra: { name: '落雷', kind: '傷害', v: [[8], [11], [15]], text: n => `造成 ${n} 點傷害`, cast: (x, n) => x.hit(n) },
+  a: { name: '撒豆', kind: '傷害', v: [[5, 3], [7, 4], [9, 6]], text: (n, m) => `造成 ${n} 點傷害，同一場每再用一次就多 ${m} 點`, cast: (x, n, m) => x.hit(n + m * x.uses) },
+  wa: { name: '利爪', kind: '傷害', v: [[13, 4], [18, 6], [25, 8]], text: (n, m) => `每場第一次造成 ${n} 點傷害，之後 ${m} 點`, cast: (x, n, m) => x.hit(x.uses ? m : n) },
+  he: { name: '蟹鉗', kind: '傷害', v: [[12, 5], [16, 7], [22, 10]], text: (n, m) => `對手血量不到一半時造成 ${n} 點傷害，否則 ${m} 點`, cast: (x, n, m) => x.hit(x.e.hp < x.e.max / 2 ? n : m) },
+  na: { name: '地震', kind: '傷害', v: [[6], [9], [12]], text: n => `眼前和下一隻對手各受 ${n} 點傷害`, cast: (x, n) => { x.hit(n); const f = x.b.waves[x.b.i + 1]; if (f) f.hp = Math.max(1, f.hp - n); } },
+  shi: { name: '盤繞', kind: '傷害', v: [[3], [4], [7]], text: n => `對手離出招還有幾題，就咬幾口，每口 ${n} 點`, cast: (x, n) => x.hit(n * (x.e.cdMax ? Math.min(6, x.e.cd) : 2)) },
+  u: { name: '大浪', kind: '傷害', v: [[4], [5], [7]], text: n => `你每少 1 點魂，造成 ${n} 點傷害`, cast: (x, n) => x.hit(n * Math.max(1, x.run.max - x.run.hp)) },
+  hi: { name: '大笑', kind: '傷害', cost: 3, v: [[3], [4], [6]], text: n => `用掉所有連擊，每 1 連擊造成 ${n} 點傷害（最多算 10）`, cast: (x, n) => { x.hit(Math.max(2, n * Math.min(10, x.b.combo))); x.b.combo = 0; } },
+  n: { name: '終音', kind: '傷害', v: [[2], [3], [4]], text: n => `這一場每答對過一種假名，造成 ${n} 點傷害（最多算 6 種）`, cast: (x, n) => x.hit(n * Math.max(1, Math.min(6, x.b.sung.length))) },
+  // ── 答對時更痛 ──
+  o: { name: '金棒', kind: '強化答題', v: [[3], [4], [5]], text: n => `下一次答對，傷害變 ${n} 倍`, cast: (x, n) => { x.b.mult = n; }, idle: b => b.mult > 1 },
+  ku: { name: '神風', kind: '強化答題', cost: 2, v: [[5], [8], [12]], text: n => `連擊數立刻 +${n}`, cast: (x, n) => { x.b.combo += n; } },
+  se: { name: '山中捷徑', kind: '強化答題', v: [[3], [4], [5]], text: n => `接下來 ${n} 題，4 秒內答對，傷害加倍`, cast: (x, n) => { x.b.fast = n; } },
+  mo: { name: '百目', kind: '強化答題', v: [[30], [45], [60]], text: n => `這一場每次答對，有 ${n}% 機率看穿要害，傷害加倍`, cast: (x, n) => { x.b.crit = n; }, idle: b => b.crit },
+  wo: { name: '八頭齊咬', kind: '強化答題', v: [[2], [3], [4]], text: n => `接下來 8 題，每次答對追加 ${n} 點傷害`, cast: (x, n) => { x.b.bite = { n: 8, d: n }; } },
+  yo: { name: '夜啼', kind: '強化答題', v: [[2, 3], [3, 3], [3, 4]], text: (n, m) => `下一題變成連唸 ${n} 個假名，全對傷害變 ${m} 倍`, cast: (x, n, m) => { x.b.chain = n; x.b.song = m; }, idle: b => b.song },
+  // ── 慢慢燒 ──
+  ki: { name: '狐火', kind: '持續傷害', v: [[1], [2], [3]], text: n => `眼前的對手每題受 ${n} 點傷害，直到倒下，可疊 3 層`, cast: (x, n) => { x.e.fox = [...(x.e.fox || []), n].slice(-3); } },
+  ni: { name: '怪火', kind: '持續傷害', v: [[13], [18], [24]], text: n => `記恨：你下次受傷時，對手受 ${n} 點傷害`, cast: (x, n) => { x.b.hate = n; }, idle: b => b.hate },
+  chi: { name: '山氣', kind: '持續傷害', v: [[6], [7], [8]], text: n => `接下來 3 題，每題扣掉對手最大血量的 ${n}%`, cast: (x, n) => { x.e.fumes = { n: 3, p: n }; } },
+  mu: { name: '百足', kind: '持續傷害', v: [[4], [5], [6]], text: n => `接下來 ${n} 題，每題踩牠一次，傷害 1、2、3 一直加`, cast: (x, n) => { x.e.feet = { n, i: 0 }; } },
+  tsu: { name: '蛛網', kind: '持續傷害', v: [[50], [75], [100]], text: n => `接下來 3 題你打出的傷害，最後再補上 ${n}%`, cast: (x, n) => { x.e.web = { n: 3, p: n, sum: 0 }; } },
+  yu: { name: '冰封', kind: '持續傷害', v: [[14], [19], [26]], text: n => `對手結冰，連續答對 3 題就碎開，造成 ${n} 點傷害；答錯就融化`, cast: (x, n) => { x.e.ice = { n: 3, d: n }; } },
+  // ── 對付招式 ──
+  i: { name: '纏繞', kind: '對付招式', cost: 5, v: [[2], [3], [4]], text: n => `對手的招式延後 ${n} 題`, cast: (x, n) => still(x, () => { x.e.cd += n; }) },
+  so: { name: '拉袖子', kind: '對付招式', cost: 5, v: [[1], [2], [3]], text: n => `眼前的對手從此每次出招都多等 ${n} 題`, cast: (x, n) => still(x, () => { x.e.cdMax += n; x.e.cd += n; x.e.held = 1; }), idle: (b, e) => e.held },
+  su: { name: '撒沙', kind: '對付招式', v: [[5], [8], [11]], text: n => `對手下一招會打中自己，受 ${n} 點傷害`, cast: (x, n) => still(x, () => { x.e.sand = n; }), idle: (b, e) => e.sand },
+  nu: { name: '石牆', kind: '對付招式', cost: 6, v: [[3], [4], [5]], text: n => `立起一道牆，接下來 ${n} 題內對手出招都無效`, cast: (x, n) => still(x, () => { x.e.wall = n; }) },
+  ho: { name: '撐傘', kind: '對付招式', v: [[9], [12], [16]], text: n => `這一場濃霧、催促、吸魂都無效，還會反彈 ${n} 點傷害`, cast: (x, n) => { x.b.umbrella = n; x.clear(); if (!x.e.cdMax) x.hit(n); }, idle: b => b.umbrella },
+  ma: { name: '翻枕頭', kind: '對付招式', cost: 6, v: [[1], [2], [3]], text: n => `這題起 ${n} 題，倒數計時和對手都停住`, cast: (x, n) => { x.b.sleep = n; x.ev.push({ t: 'sleep' }); if (!x.e.cdMax) x.hit([5, 7, 10][x.tier - 2]); } },
+  // ── 答題幫手 ──
+  e: { name: '迷煙', kind: '答題幫手', cost: 3, v: [[3], [4], [6]], text: n => `接下來 ${n} 題，刪掉 1 個錯的選項；要自己拼的題目先給第一個字母`, cast: (x, n) => { x.b.smoke = n; x.smoke(); } },
+  te: { name: '掌中眼', kind: '答題幫手', v: [[2], [3], [4]], text: n => `接下來 ${n} 題，第一次答錯可以再答一次`, cast: (x, n) => { x.b.again = n; } },
+  sa: { name: '讀心', kind: '答題幫手', v: [[2], [3], [4]], text: n => `接下來 ${n} 題，答錯或超時都不會受傷`, cast: (x, n) => { x.b.safe = n; } },
+  ha: { name: '神獸智慧', kind: '答題幫手', v: [[2, 2], [3, 2], [4, 3]], text: (n, m) => `接下來 ${n} 題顯示記憶口訣，答對傷害 +${m}`, cast: (x, n, m) => { x.b.hint = { n, d: m }; x.ev.push({ t: 'ask' }); } },
+  no: { name: '沒有臉', kind: '答題幫手', v: [[5], [8], [12]], text: n => `抹掉這題，換成你最熟的字，答對傷害 +${n}；抹掉的字等等再考`, cast: (x, n) => x.swap(n) },
+  ro: { name: '伸脖子', kind: '答題幫手', v: [[2, 3], [3, 3], [4, 3]], text: (n, m) => `先偷看接下來 ${n} 題考什麼，答對傷害 +${m}`, cast: (x, n, m) => { x.peek(n, m); }, idle: b => b.next.length },
+  // ── 保命 ──
+  ka: { name: '河童靈藥', kind: '保命', cost: 9, v: [[2], [3], [4]], text: n => `立刻回復 ${n} 點魂`, cast: (x, n) => x.heal(n) },
+  mi: { name: '水流', kind: '保命', cost: 7, v: [[1, 10], [1, 14], [1, 19]], text: (n, m) => `回復 ${n} 點魂；魂是滿的就改成 ${m} 點傷害`, cast: (x, n, m) => x.run.hp < x.run.max ? x.heal(n) : x.hit(m) },
+  re: { name: '長壽', kind: '保命', cost: 8, v: [[1], [2], [3]], text: n => `魂的上限 +1 並回復 1 點，一趟最多加 ${n} 次上限`, cast: (x, n) => { if ((x.run.grown || 0) < n) { x.run.grown = (x.run.grown || 0) + 1; x.run.max++; } x.heal(1); } },
+  to: { name: '請吃豆腐', kind: '保命', cost: 7, v: [[2], [3], [4]], text: n => `眼前的對手倒下時，回復 ${n} 點魂`, cast: (x, n) => { x.e.tofu = n; }, idle: (b, e) => e.tofu },
+  ke: { name: '毛盾', kind: '保命', cost: 8, v: [[1], [2], [3]], text: n => `擋下接下來 ${n} 次傷害`, cast: (x, n) => { x.b.shield += n; } },
+  ne: { name: '九條命', kind: '保命', cost: 3, v: [[2], [3], [4]], text: n => `魂歸零時不會倒下，留下 ${n} 點（每場一次）`, cast: (x, n) => { x.b.nine = n; }, idle: b => b.nine !== undefined },
+  ru: { name: '看家', kind: '保命', v: [[1, 8], [2, 9], [2, 14]], text: (n, m) => `看住連擊：接下來 ${n} 次答錯不會中斷，並反擊 ${m} 點傷害`, cast: (x, n, m) => { x.b.keep = { n, d: m }; }, idle: b => b.keep },
+  // ── 夥伴配合 ──
+  ya: { name: '引路', kind: '夥伴配合', v: [[3], [4], [5]], text: n => `其他夥伴立刻各充 ${n} 格`, cast: (x, n) => { const m = x.mates(); m.length ? m.forEach(k => x.charge(k, n)) : x.hit(5); } },
+  fu: { name: '兩張嘴', kind: '夥伴配合', v: [[3], [4], [5]], text: n => `接下來 ${n} 題答對時，全隊充能加倍`, cast: (x, n) => { x.b.feast = n; } },
+  ri: { name: '鈴聲', kind: '夥伴配合', v: [[3], [6], [10]], text: n => `這一場其他夥伴少充 1 格就能用技能，並造成 ${n} 點傷害`, cast: (x, n) => { x.b.bell3 = 1; x.hit(n); } },
+  ko: { name: '回音', kind: '夥伴配合', v: [[2], [3], [4]], text: n => `下一位夥伴的技能會再響一次（以${['', '', '熟悉', '熟練', '精通'][n]}的威力）`, cast: (x, n) => { x.b.echo = n; if (!x.mates().length) { x.b.echo = 0; x.hit(5); } }, idle: b => b.echo },
+  ta: { name: '變身', kind: '夥伴配合', v: [[2], [3], [4]], text: n => `隨機變成一隻收服過的妖怪，用牠的招式（${['', '', '熟悉', '熟練', '精通'][n]}的威力）`, cast: x => x.mimic() },
+  me: { name: '換面', kind: '夥伴配合', cost: 6, v: [[8, 1, 1], [12, 1, 1], [16, 1, 1]], text: (n, m, l) => `每用一次換一張臉：怒 ${n} 點傷害、喜 回 ${m} 點魂、哀 擋 ${l} 次傷害`, cast: (x, n, m, l) => { const f = (x.run.face || 0) % 3; x.run.face = f + 1; if (f === 0) x.hit(n); else if (f === 1) x.heal(m); else x.b.shield += l; } },
 };
-const TEXT = {
-  dmg: n => `造成 ${n} 點傷害`, heal: n => `回復 ${n} 點魂`, delay: n => `對手的招式延後 ${n} 題`, cut: () => '刪掉 2 個錯的選項', mult: n => `下一次攻擊傷害變 ${n} 倍`, burn: n => `點燃對手，接下來 ${n} 題各受 3 點傷害`,
-  combo: n => `連擊數 +${n}`, shield: n => `擋下接下來的 ${n} 次傷害`, charge: n => `其他夥伴充能 ${n} 格`, time: n => `這一題多 ${n} 秒`, calm: () => '吹散濃霧和催促',
-};
-export const effects = (k, tier) => SKILLS[k].slice(1).map(f => [f[0], f[Math.max(2, Math.min(4, tier)) - 1]]).filter(f => f[1]);
-// 主線不計時，加時間的技能改成傷害
-export const skillText = (k, tier, timed = true) => effects(k, tier).map(([t, n]) => TEXT[t === 'time' && !timed ? 'dmg' : t](n)).join('，');
+export const skillText = (k, tier) => SKILLS[k].text(...SKILLS[k].v[Math.max(2, Math.min(4, tier)) - 2]);
 
 // 同一行的夥伴湊 2 隻得 1 份、3 隻得 2 份
 export const BONUS = {

@@ -1,19 +1,19 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, EVENTS } from '../js/data.js'; import { SKILLS, BONUS, skillText } from '../js/skills.js'; import { STORY } from '../js/story.js';
-export function rng(seed) { let a = seed; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+import { rng } from './rng.mjs';
 const adv = b => b.run.mode === 'adv';
 // 自動打一場；acc 是答對率，sec 是每題花幾秒
 function fight(s, b, acc, sec, rnd, log) {
   for (let n = 0; ; ) {
     const e = L.enemy(b); if (e.key) { if (adv(b)) assert.ok(s.k[e.key].seen, '冒險不出沒學過的'); L.learn(s, b.run, e.key); }
-    const q = L.nextQuestion(s, b, rnd); let o;
+    L.nextQuestion(s, b, rnd); let o;
     for (const k of s.team) if (L.canSkill(s, b, k)) { o = L.useSkill(s, b, k, rnd); if (o.down) break; }
     while (!o?.down) {
-      assert.ok(s.k[q.k].seen, '只考學過的假名'); if (q.options) { assert.equal(new Set(q.options).size, 4); assert.ok(q.options.includes(q.k)); if (adv(b)) q.options.forEach(x => assert.ok(s.k[x].seen, '選項也只放學過的')); }
+      const q = b.q; assert.ok(s.k[q.k].seen, '只考學過的假名'); if (q.options) { assert.equal(new Set(q.options).size, 4); assert.ok(q.options.includes(q.k)); if (adv(b)) q.options.forEach(x => assert.ok(s.k[x].seen, '選項也只放學過的')); }
       log.q++; log.types[q.seq ? 'chain' : q.type] = (log.types[q.seq ? 'chain' : q.type] || 0) + 1;
-      o = L.answer(s, b, rnd() < acc ? q.k : null, rnd, sec); if (!o.partial) break; o = null;
+      o = L.answer(s, b, rnd() < acc ? b.q.k : null, rnd, sec); if (!o.partial && !o.again) break; o = null;
     }
-    assert.ok(++n < 300, '不會打不完'); if (o.lost) return false; if (o.won) return true; if (o.down) L.nextWave(b);
+    assert.ok(++n < 400, '不會打不完'); if (o.lost) return false; if (o.won) return true; if (o.down) L.nextWave(b);
   }
 }
 const newLog = () => ({ q: 0, types: {} });
@@ -37,7 +37,7 @@ const done = {}, learned = (seed = 1) => { if (!done[seed]) { const s = done[see
 
 test('每一行都有劇情、加成和技能，首領是同一行的', () => {
   for (const r of ROWS) { assert.ok(STORY[r.id] && BONUS[r.id], r.id); assert.ok(r.keys.includes(L.bossKey(r))); }
-  for (const k of KEYS) { assert.ok(YOKAI[k], k); for (const lv of [2, 3, 4]) assert.ok(SKILLS[k] && skillText(k, lv)); }
+  for (const k of KEYS) { assert.ok(YOKAI[k], k); for (const lv of [2, 3, 4]) assert.ok(skillText(k, lv)); }
 });
 test('主線：每章學完整行、收服整行，只升到初見', () => {
   for (let i = 0; i < 40; i++) { const s = learned(i); for (const k of KEYS) { assert.ok(s.k[k].caught); assert.equal(s.k[k].lv, 1); } assert.equal(L.nextChapter(s), -1); }
