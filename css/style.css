@@ -165,3 +165,10 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
   .home .hero { bottom: 0; height: 78vh; left: 24%; } .band { width: 56%; margin: auto 0 0 auto; border-left: var(--ink); } .home h1 { right: auto; left: 14px; font-size: 38px; top: 14px; } .node { width: 44px; padding: 4px 0; } .node b { font-size: 16px; } .node i { font-size: 12px; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .fog { opacity: .8; width: 40%; } *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
+
+/* 神社與會考字的怪談 */
+.omamori b em { float: right; font: 16px/1.9 Kai, serif; color: var(--shu2); margin-left: 8px; } .omamori.rare1 { background: #fbeecb; } .omamori.rare2 { background: #e9dcea; } .omamori.rare2:hover { background: #f0e5f1; }
+.shop { gap: 9px; } .shop .head { display: flex; align-items: center; } .shop .cards { gap: 7px; } .shop .omamori { min-height: 56px; padding: 7px 14px; } .shop .omamori b { font-size: 21px; } .shop .omamori span { font-size: 16px; line-height: 1.4; }
+.exam .q { justify-content: center; } .exam .paper { gap: 18px; } .flip { display: inline-block; transform: scaleX(-1); }
+.write { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .write input { font: 30px/1 Kana, sans-serif; min-width: 0; padding: 10px 14px; border: var(--ink); background: var(--gofun); border-radius: 0; color: inherit; }
+.chips.many { flex-wrap: wrap; max-height: 46vh; overflow-y: auto; } .chips .weakly { background: var(--shu); color: #fbf1da; }
