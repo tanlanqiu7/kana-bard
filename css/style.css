@@ -172,3 +172,7 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 .exam .q { justify-content: center; } .exam .paper { gap: 18px; } .flip { display: inline-block; transform: scaleX(-1); }
 .write { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .write input { font: 30px/1 Kana, sans-serif; min-width: 0; padding: 10px 14px; border: var(--ink); background: var(--gofun); border-radius: 0; color: inherit; }
 .chips.many { flex-wrap: wrap; max-height: 46vh; overflow-y: auto; } .chips .weakly { background: var(--shu); color: #fbf1da; }
+
+/* 暫停：任何視窗蓋住戰鬥時都看不到題目，不能停下來慢慢想 */
+.pause { position: absolute; right: 10px; bottom: 8px; z-index: 1; background: var(--gofun); border: 2px solid var(--sumi); } .pause:active { background: #fff7e2; } .battle .count { right: 62px; }
+#app.battle:has(~ #modal.on) .ask > * { visibility: hidden; } .paused { text-align: center; }
