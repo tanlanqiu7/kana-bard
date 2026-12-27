@@ -16,7 +16,7 @@ export function newSave() {
   return { v: 2, k: Object.fromEntries(KEYS.map(k => [k, blank()])), team: [], ch: {}, tier: 1, nights: 0, wins: 0, intro: 0, voice: 1, sfx: 1, run: null };
 }
 // 補齊欄位：之後新增假名時，舊存檔會自動多出空白的那幾格
-export function normalize(s) { const d = newSave(); return { ...d, ...s, v: 2, k: Object.fromEntries(KEYS.map(k => [k, { ...blank(), ...s.k?.[k] }])), team: (s.team || []).filter(k => KEYS.includes(k)) }; }
+export function normalize(s) { const d = newSave(); return { ...d, ...s, v: 2, k: Object.fromEntries(KEYS.map(k => [k, { ...blank(), ...s.k?.[k] }])), team: (s.team || []).filter(k => KEYS.includes(k)), run: s.run ? { ...newRun(6, 'adv'), ...s.run } : null }; }
 // 試玩版（v1）的進度換成新格式
 export function migrate(old) {
   const s = normalize(old), day = clock.today();
@@ -45,7 +45,7 @@ export const chapterOpen = (s, i) => i === 0 || chapterDone(s, ROWS[i - 1]);
 export const nextChapter = s => ROWS.findIndex(r => !chapterDone(s, r));
 export const bossKey = row => STORY[row.id]?.boss ?? row.keys[row.keys.length - 1];
 
-const newRun = (hp, mode) => ({ mode, hp, max: hp, atk: 0, relics: [], charge: {}, ok: 0, miss: 0, learned: [], caught: [], up: [], tuned: [], pending: null, slow: 0, combo: 0 });
+const newRun = (hp, mode) => ({ mode, hp, max: hp, atk: 0, relics: [], charge: {}, ok: 0, miss: 0, learned: [], caught: [], up: [], tuned: [], pending: null, slow: 0, combo: 0, coins: 0 });
 export function startStage(s, ch, stage) { const run = newRun(6 + bonus(s.team).hp, 'story'); run.ch = ch; run.stage = stage; return run; }
 export function winStage(s, run) { const row = ROWS[run.ch], first = cleared(s, row) <= run.stage; if (first) s.ch[row.id] = run.stage + 1; return { first, chapter: first && chapterDone(s, row) }; }
 
@@ -69,7 +69,11 @@ export function makeMap(rnd) {
     return { type, to: [...to].sort() };
   }));
 }
-export function startRun(s, d, rnd) { s.nights++; s.run = { ...newRun(6 + bonus(s.team).hp, 'adv'), d, map: makeMap(rnd), col: -1, row: 0 }; return s.run; }
+export function startRun(s, d, rnd) { s.nights++; s.run = { ...newRun(6 + bonus(s.team).hp, 'adv'), d, map: makeMap(rnd), col: -1, row: 0 };
+  for (const col of s.run.map) for (const n of col) if (FOES[n.type]) n.keys = draw(s, seenKeys(s), FOES[n.type], rnd); // 地圖上先看得到會遇到誰
+  return s.run;
+}
+const FOES = { battle: 2, elite: 1 };
 export const reachable = run => run.col < 0 ? run.map[0].map((_, i) => i) : run.map[run.col][run.row].to;
 export function winRun(s) { s.wins++; const up = s.run.d === s.tier && s.tier < TIER_MAX; if (up) s.tier++; return up; }
 
@@ -96,7 +100,7 @@ function draw(s, from, n, rnd) { const out = []; while (out.length < n) { const 
 
 const MOVESET = d => ['fog', 'chain', ...(d > 1 ? ['claw', 'rush'] : []), ...(d > 3 ? ['drain'] : [])];
 const foe = (hp, cd, moves, more) => ({ hp, max: hp, ...(cd ? { cd, cdMax: cd, moves, mi: 0 } : {}), ...more });
-export function makeWaves(s, run, type, rnd) {
+export function makeWaves(s, run, type, rnd, keys) {
   if (run.mode === 'story') {
     const row = ROWS[run.ch], st = stages(row)[run.stage];
     if (st.type === 'learn') return st.keys.map(key => foe(9, 0, null, { key }));
@@ -104,14 +108,14 @@ export function makeWaves(s, run, type, rnd) {
     const key = bossKey(row), last = key === 'n'; return [foe(last ? 64 : 44, 4, last ? ['fog', 'chain', 'claw', 'drain'] : ['fog', 'chain', 'claw'], { key, boss: true, art: last ? 'boss_n' : key })];
   }
   const d = run.d, pool = seenKeys(s);
-  if (type === 'boss') return [foe(80 + d * 18, d > 6 ? 2 : 3, ['chain', 'claw', 'fog', ...(d > 1 ? ['rush', 'claw'] : []), ...(d > 2 ? ['drain'] : [])], { boss: true, art: 'boss' })];
-  if (type === 'elite') return draw(s, pool, 1, rnd).map(key => foe(44 + d * 10, d > 6 ? 2 : 3, shuffle(['claw', ...shuffle(MOVESET(d).filter(m => m !== 'claw'), rnd).slice(0, 2)], rnd), { key, elite: true }));
-  return draw(s, pool, 2, rnd).map(key => foe(18 + d * 6, d > 4 ? 3 : 4, shuffle(MOVESET(d), rnd).slice(0, 2), { key }));
+  if (type === 'boss') return [foe(80 + d * 18, d > 8 ? 2 : 3, ['chain', 'claw', 'fog', ...(d > 1 ? ['rush', 'claw'] : []), ...(d > 2 ? ['drain'] : [])], { boss: true, art: 'boss' })];
+  if (type === 'elite') return (keys || draw(s, pool, 1, rnd)).map(key => foe(44 + d * 10, d > 8 ? 2 : 3, shuffle(['claw', ...shuffle(MOVESET(d).filter(m => m !== 'claw'), rnd).slice(0, 2)], rnd), { key, elite: true }));
+  return (keys || draw(s, pool, 2, rnd)).map(key => foe(18 + d * 6, d > 4 ? 3 : 4, shuffle(MOVESET(d), rnd).slice(0, 2), { key }));
 }
-export function startBattle(s, run, type, rnd) {
+export function startBattle(s, run, type, rnd, keys) {
   const bo = bonus(s.team), c = bo.charge + (run.relics.includes('magatama') ? 1 : 0), combo = run.combo; run.combo = 0;
   if (c) for (const k of s.team) charge(run, k, c);
-  return { run, type, waves: makeWaves(s, run, type, rnd), i: 0, combo, shield: bo.shield, mult: 1, fog: 0, rush: false, chain: 0, sung: [], uses: {}, next: [], bell: run.relics.includes('furin'), retry: [], last: null, q: null };
+  return { run, type, waves: makeWaves(s, run, type, rnd, keys), asked: 0, quick: 0, missed: 0, i: 0, combo, shield: bo.shield, mult: 1, fog: 0, rush: false, chain: 0, sung: [], uses: {}, next: [], bell: run.relics.includes('furin'), retry: [], last: null, q: null };
 }
 export const enemy = b => b.waves[b.i];
 export const nextMove = e => e.cdMax ? e.moves[e.mi % e.moves.length] : null;
@@ -165,7 +169,7 @@ const heal = (run, n) => { const h = Math.min(run.max, run.hp + n) - run.hp; run
 function strike(b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
 function hurt(b, ev, why) {
   const run = b.run; if (b.shield) { b.shield--; ev.push({ t: 'block' }); return; }
-  const n = why === 'cd' && run.d > 4 ? 2 : 1; // 五重以上，襲擊扣 2 點
+  const n = why === 'cd' && run.d > 6 ? 2 : 1; // 七重以上，襲擊扣 2 點
   run.hp = Math.max(0, run.hp - n); ev.push({ t: 'hurt', why, n });
   if (!run.hp && b.nine) { run.hp = b.nine; b.nine = 0; ev.push({ t: 'say', text: '還有一條命' }); }
   if (run.relics.includes('kagami')) strike(b, 3, ev, 'mirror'); if (b.hate) { strike(b, b.hate, ev, 'burn'); b.hate = 0; }
@@ -205,10 +209,11 @@ export function answer(s, b, val, rnd, used = 0) {
   if (!ok && val !== null && b.again && !q.graded) { q.graded = true; if (q.options) q.cut = [...q.cut, val]; ev.push({ t: 'say', text: '再答一次' }); return { ok, ev, again: true }; }
   if (ok && !b.sung.includes(k)) b.sung.push(k);
   if (ok && q.seq && q.at < q.seq.length - 1) { q.at++; q.graded = false; q.k = b.last = q.seq[q.at]; q.cut = []; q.options = makeOptions(s, q.k, rnd, { known: run.mode === 'adv' }); return { ok, ev, partial: true }; }
-  let dealt = 0;
+  let dealt = 0; b.asked++; if (!ok || q.graded) b.missed++;
   if (ok) {
     b.combo++; const lim = limitOf(s, b), quick = lim > 0 && used <= lim / 2;
-    let x = b.mult * (b.fast && used <= 4 ? 2 : 1) * (q.song || 1), dmg = 2 + run.atk + bonus(s.team).atk + (run.relics.includes('hannya') ? 1 : 0) + Math.min(3, Math.floor(b.combo / 3)) + (quick ? 1 : 0) + (special && run.relics.includes('fude') ? 4 : 0);
+    if (quick) b.quick++;
+    let x = b.mult * (b.fast && used <= 4 ? 2 : 1) * (q.song || 1), dmg = 2 + run.atk + bonus(s.team).atk + (run.relics.includes('hannya') ? 1 : 0) + Math.min(5, Math.floor(b.combo / 3)) + (quick ? 1 : 0) + (special && run.relics.includes('fude') ? 4 : 0);
     if (b.crit && rnd() * 100 < b.crit) { x *= 2; ev.push({ t: 'say', text: '要害！' }); }
     dmg = (dmg + (q.seq ? 3 * (q.seq.length - 1) : 0)) * Math.min(6, x) + q.plus + (b.hint ? b.hint.d : 0) + (b.bite ? b.bite.d : 0); b.mult = 1;
     if (run.relics.includes('taiko') && b.combo % 3 === 0) dmg += 3;
@@ -247,7 +252,7 @@ function cast(s, b, k, tier, rnd, ev) {
     // 換成最熟的字；被抹掉的字排進重考
     swap: n => { const old = b.q.k, c = shuffle(seenKeys(s).filter(t => t !== old), rnd).sort((p, q) => s.k[q].lv * 9 + Math.min(8, s.k[q].streak) - s.k[p].lv * 9 - Math.min(8, s.k[p].streak)).slice(0, 4); if (!c.length) return strike(b, n, ev, 'skill');
       b.retry.push({ k: old, wait: 2 }); const q = makeQuestion(s, b, pick(c, rnd), rnd); q.plus = n; q.options = q.type === 'spell' ? null : makeOptions(s, q.k, rnd, { type: q.type, known: run.mode === 'adv' }); ev.push({ t: 'fresh' }); },
-    peek: (n, d) => { b.next = draw(s, seenKeys(s).filter(t => t !== b.q.k), n, rnd); b.peek = d; if (!b.next.length) strike(b, 5, ev, 'skill'); },
+    peek: (n, d) => { b.next = draw(s, seenKeys(s).filter(t => t !== b.q.k), n, rnd); b.peek = d; ev.push({ t: 'ask' }); if (!b.next.length) strike(b, 5, ev, 'skill'); },
     mimic: () => { const t = pick(caughtKeys(s).filter(t => !['ta', 'ko'].includes(t) && !SKILLS[t].idle?.(b, enemy(b))), rnd); cast(s, b, t, tier, rnd, ev); } };
   ev.push({ t: 'skill', k }); SKILLS[k].cast(x, ...SKILLS[k].v[tier - 2]); b.uses[k] = (b.uses[k] || 0) + 1;
 }
@@ -263,11 +268,16 @@ export function winBattle(s, b) {
   const run = b.run, got = [], all = run.mode === 'story' && enemy(b).boss ? ROWS[run.ch].keys : [];
   for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && (r.ok >= CATCH_AT || all.includes(k))) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX) s.team.push(k); } }
   const healed = run.relics.includes('sake') ? heal(run, 1) : 0;
-  return { got, healed, relic: b.type === 'elite' };
+  const coins = earn(b); run.coins += coins;
+  return { got, healed, coins, relic: b.type === 'elite' };
 }
+// 銅錢只在這一趟有效：鬼火 10 文，全對多 3 文、一半以上答得快多 2 文；鳥居另給御守，所以只有 5 文
+export const PRICE = { relic: 15, feast: 10 };
+export const earn = b => b.run.mode !== 'adv' ? 0 : b.type === 'elite' ? 5 : b.type === 'battle' ? 10 + (b.missed ? 0 : 3) + (b.quick * 2 >= b.asked ? 2 : 0) : 0;
+export function buy(run, id) { if (run.coins < PRICE.relic) return false; run.coins -= PRICE.relic; takeRelic(run, id); return true; }
 export const relicChoices = (run, rnd) => shuffle(Object.keys(RELICS).filter(r => !run.relics.includes(r)), rnd).slice(0, 3);
 export function takeRelic(run, id) { run.relics.push(id); if (id === 'omamori') { run.max++; heal(run, 2); } }
-export function rest(run, how) { if (how === 'tea') heal(run, 3); else run.atk++; }
+export function rest(run, how) { if (how === 'tea') heal(run, 3); else if (how === 'feast') { run.coins -= PRICE.feast; heal(run, 99); } else run.atk++; }
 export const eventId = rnd => pick(Object.keys(EVENTS), rnd);
 export function event(s, run, act, rnd) {
   if (act === 'fill') { for (const k of s.team) if (power(s.k[k])) charge(run, k, 9); return '夥伴的技能都充滿了。'; }

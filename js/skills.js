@@ -50,7 +50,7 @@ export const SKILLS = {
   ne: { name: '九條命', kind: '保命', cost: 3, v: [[2], [3], [4]], text: n => `魂歸零時不會倒下，留下 ${n} 點（每場一次）`, cast: (x, n) => { x.b.nine = n; }, idle: b => b.nine !== undefined },
   ru: { name: '看家', kind: '保命', v: [[1, 8], [2, 9], [2, 14]], text: (n, m) => `看住連擊：接下來 ${n} 次答錯不會中斷，並反擊 ${m} 點傷害`, cast: (x, n, m) => { x.b.keep = { n, d: m }; }, idle: b => b.keep },
   // ── 夥伴配合 ──
-  ya: { name: '引路', kind: '夥伴配合', v: [[3], [4], [5]], text: n => `其他夥伴立刻各充 ${n} 格`, cast: (x, n) => { const m = x.mates(); m.length ? m.forEach(k => x.charge(k, n)) : x.hit(5); } },
+  ya: { name: '引路', kind: '夥伴配合', v: [[4], [5], [6]], text: n => `其他夥伴立刻各充 ${n} 格`, cast: (x, n) => { const m = x.mates(); m.length ? m.forEach(k => x.charge(k, n)) : x.hit(5); } },
   fu: { name: '兩張嘴', kind: '夥伴配合', v: [[3], [4], [5]], text: n => `接下來 ${n} 題答對時，全隊充能加倍`, cast: (x, n) => { x.b.feast = n; } },
   ri: { name: '鈴聲', kind: '夥伴配合', v: [[3], [6], [10]], text: n => `這一場其他夥伴少充 1 格就能用技能，並造成 ${n} 點傷害`, cast: (x, n) => { x.b.bell3 = 1; x.hit(n); } },
   ko: { name: '回音', kind: '夥伴配合', v: [[2], [3], [4]], text: n => `下一位夥伴的技能會再響一次（以${['', '', '熟悉', '熟練', '精通'][n]}的威力）`, cast: (x, n) => { x.b.echo = n; if (!x.mates().length) { x.b.echo = 0; x.hit(5); } }, idle: b => b.echo },
