@@ -1,9 +1,10 @@
-import { ROWS, KEYS, YOKAI, RELICS, NODES, MOVES, EVENTS } from './data.js';
+import { ROWS, KEYS, YOKAI, RARE, RELICS, NODES, MOVES, EVENTS } from './data.js';
 import { SKILLS, BONUS, skillText } from './skills.js';
 import { STORY } from './story.js';
 import { LORE } from './lore.js';
 import { STROKES } from './strokes.js';
 import * as L from './logic.js';
+import * as N from './night.js';
 import { audio, unlock, say, sfx, preload } from './audio.js';
 
 const $ = (q, el = document) => el.querySelector(q), app = $('#app'), modal = $('#modal'), rnd = Math.random;
@@ -19,7 +20,7 @@ function load() {
 }
 // 冒險戰鬥中存檔時，位置記成「還沒打這一場」，重新整理會回到地圖
 function save() {
-  const s = B && B.run === S.run ? { ...S, run: { ...S.run, col: S.run.col - 1, row: S.run.prev ?? 0 } } : S;
+  const s = B && B.run === S.run ? { ...S, run: { ...S.run, col: S.run.col - 1, row: S.run.prev ?? 0, ...B.before } } : S;
   try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* 無痕模式存不了，仍可玩 */ }
 }
 const syncAudio = () => { audio.voice = !!S.voice; audio.sfx = !!S.sfx; }; syncAudio();
@@ -136,27 +137,50 @@ function bar(run) {
     <div class="soul" aria-label="魂 ${run.hp}／${run.max}"><span>魂</span>${Array.from({ length: run.max }, (_, i) => `<i class="${i < run.hp ? 'on' : ''}"></i>`).join('')}</div>
     ${run.mode === 'story' ? `<span class="relics">第${NUM[run.ch + 1]}章</span>` : `<span class="coins" aria-label="銅錢 ${run.coins} 文">${run.coins}<small>文</small></span><button class="relics" data-act="relics" aria-label="查看身上的御守">${run.relics.length || run.atk ? run.relics.map(r => `<b>${RELICS[r].name[0]}</b>`).join('') + (run.atk ? `<b>琴${run.atk > 1 ? run.atk : ''}</b>` : '') : '<span>還沒有御守</span>'}</button>`}</header>`;
 }
-function relics() { const run = S.run; open(`<h2>身上的御守</h2>${run.relics.length || run.atk ? `<ul class="list">${run.relics.map(r => `<li><b>${RELICS[r].name}</b>${RELICS[r].text}</li>`).join('')}${run.atk ? `<li><b>練過琴</b>每次攻擊傷害 +${run.atk}</li>` : ''}</ul>` : '<p>還沒有。在神社用銅錢換，或打倒鳥居的強敵就能拿到。</p>'}${btn('close', '關閉', 'main')}`); }
+const rtext = (r, lv = 1) => RELICS[r].text[lv - 1];
+function relics() { const run = S.run; open(`<h2>身上的御守</h2>${run.relics.length || run.atk || run.ema ? `<ul class="list">${run.relics.map(r => `<li><b>${RELICS[r].name}${L.rl(run, r) > 1 ? '・供奉' : ''}</b>${rtext(r, L.rl(run, r))}</li>`).join('')}${run.ema ? `<li><b>繪馬</b>寫了 ${jp(YOKAI[run.ema.k].kana)}，已經拿到 ${run.ema.got} 文</li>` : ''}${run.atk ? `<li><b>練過琴</b>每次攻擊傷害 +${run.atk}</li>` : ''}</ul>` : '<p>還沒有。在神社用銅錢換，或打倒鳥居的強敵就能拿到。</p>'}${btn('close', '關閉', 'main')}`); }
 function enter(r) {
   const run = S.run; run.col++; run.row = r; const { type } = run.map[run.col][r]; sfx.tap();
   if (type === 'rest') { run.pending = 'rest'; save(); return rest(); }
   if (type === 'shrine') return offer('shrine');
-  if (type === 'event') { run.pending = { event: L.eventId(rnd) }; save(); return tell(run.pending.event); }
+  if (type === 'event') { run.pending = { event: N.eventId(run, rnd) }; save(); return tell(run.pending.event); }
   B = L.startBattle(S, run, type, rnd, run.map[run.col][r].keys); save(); if (type === 'boss') { battle(); intro('首領　餓者髑髏', () => ask()); } else wave();
 }
-function offer(from) { S.run.pending = { from, list: L.relicChoices(S.run, rnd) }; save(); relic(S.run.pending); }
+function offer(from) { S.run.pending = { from, list: N.choices(S.run, rnd, from === 'shrine') }; save(); relic(S.run.pending); }
 function relic(p) {
-  if (p === 'rest') return rest(); if (p.event) return tell(p.event);
-  const run = S.run, shop = p.from === 'shrine', poor = shop && run.coins < L.PRICE.relic;
-  show('event', `<div class="view v-shrine"></div><section class="paper"><h2>${shop ? '深夜的神社' : '強敵留下的東西'}</h2><p>${shop ? `投 ${L.PRICE.relic} 文香油錢，換一樣御守，效果到天亮為止。你有 ${run.coins} 文。` : '選一樣帶走，效果到天亮為止。'}</p><div class="cards">${p.list.map(r => `<button class="omamori" data-act="relic" data-arg="${r}" ${poor ? 'disabled' : ''}><b>${RELICS[r].name}</b><span>${RELICS[r].text}</span></button>`).join('')}</div>${shop ? btn('pass', '離開神社', poor || !p.list.length ? 'main' : '') : ''}</section>`);
+  if (p === 'rest') return rest(); if (p.exam) return exam(p.exam); if (p.event) return tell(p.event);
+  const run = S.run, shop = p.from === 'shrine', C = N.COST;
+  const ware = r => `<button class="omamori rare${RELICS[r].rare}" data-act="relic" data-arg="${r}" ${shop && run.coins < N.priceOf(r) ? 'disabled' : ''}><b>${RELICS[r].name}<em>${RARE[RELICS[r].rare]}${shop ? `・${N.priceOf(r)} 文` : ''}</em></b><span>${rtext(r)}</span></button>`;
+  const job = (what, name, cost, text, off) => `<button class="omamori" data-act="${what}" ${off || run.coins < cost ? 'disabled' : ''}><b>${name}<em>${cost} 文</em></b><span>${off || text}</span></button>`;
+  show('event', `<div class="view v-shrine"></div><section class="paper ${shop ? 'shop' : ''}"><div class="head"><h2>${shop ? '深夜的神社' : '強敵留下的東西'}</h2>${shop ? `<span class="coins" aria-label="銅錢 ${run.coins} 文">${run.coins}<small>文</small></span>` : ''}</div><p>${shop ? '御守和祈求的效果都到天亮為止。' : '選一樣帶走，效果到天亮為止。'}</p><div class="cards">${p.list.map(ware).join('')}</div>${shop ? `<div class="cards jobs">${job('lot', '抽籤', C.lot, '運氣好有稀有御守，運氣差少 1 點魂', p.lot && `抽過了：${p.lot}`)}${job('ema', '寫繪馬', C.ema, '選一個字今晚更常出現，答對傷害 +3、多 1 文（最多 10 文）', run.ema && `已經寫了「${YOKAI[run.ema.k].kana}」`)}${job('offer', '供奉', C.offer, '讓一樣御守變強', !N.canUp(run).length && '沒有可以供奉的御守')}</div>${btn('pass', '離開神社')}` : p.list.length ? '' : btn('pass', '什麼都沒有，繼續走', 'main')}</section>`);
 }
+// 供奉、賣掉、交換時挑一樣御守
+function choose(title, list, act, arg, up) { open(`<h2>${title}</h2><div class="cards">${list.map(r => `<button class="omamori" data-act="${act}" data-arg="${arg}${r}"><b>${RELICS[r].name}</b><span>${rtext(r, L.rl(S.run, r))}${up ? `<br>供奉後：${rtext(r, 2)}` : ''}</span></button>`).join('')}</div>${btn('close', '再想想')}`); }
+function again(msg) { sfx.seal(); save(); close(); relic(S.run.pending); toast(msg); }
 function rest() {
   const run = S.run;
-  show('event', `<div class="view v-tea"></div><section class="paper"><h2>路邊的茶屋</h2><p>老闆娘端來熱茶，問你要不要彈一段。</p><div class="cards two"><button class="omamori" data-act="rest" data-arg="tea"><b>喝茶休息</b><span>回復 3 點魂（現在 ${run.hp}／${run.max}）</span></button><button class="omamori" data-act="rest" data-arg="feast" ${run.coins < L.PRICE.feast ? 'disabled' : ''}><b>點一桌好菜・${L.PRICE.feast} 文</b><span>魂全部回復（你有 ${run.coins} 文）</span></button><button class="omamori" data-act="rest" data-arg="tune"><b>調弦練琴</b><span>到天亮前，攻擊傷害 +1</span></button></div></section>`);
+  show('event', `<div class="view v-tea"></div><section class="paper"><h2>路邊的茶屋</h2><p>老闆娘端來熱茶，問你要不要彈一段。</p><div class="cards two"><button class="omamori" data-act="rest" data-arg="tea"><b>喝茶休息</b><span>回復 3 點魂（現在 ${run.hp}／${run.max}）</span></button><button class="omamori" data-act="rest" data-arg="feast" ${run.coins < N.COST.feast ? 'disabled' : ''}><b>點一桌好菜・${N.COST.feast} 文</b><span>魂全部回復（你有 ${run.coins} 文）</span></button><button class="omamori" data-act="rest" data-arg="tune"><b>調弦練琴</b><span>到天亮前，攻擊傷害 +1</span></button></div></section>`);
 }
 function tell(id) {
-  const e = EVENTS[id], card = (o, i) => `<button class="omamori" data-act="event" data-arg="${id}.${i}"><b>${o[0]}</b><span>${o[1]}</span></button>`;
-  show('event', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">怪談</p><h2>${e.title}</h2><p>${e.text}</p><div class="cards two">${card(e.a, 'a')}${card(e.b, 'b')}</div></section>`);
+  const e = EVENTS[id], card = (o, i) => { const no = N.blocked(S.run, o[2]); return `<button class="omamori" data-act="event" data-arg="${id}.${i}" ${no ? 'disabled' : ''}><b>${o[0]}</b><span>${o[1]}${no ? `（${no}）` : ''}</span></button>`; };
+  show('event', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">怪談</p><h2>${e.title}</h2><p>${e.text}</p><div class="cards two">${card(e.a, 'a')}${card(e.b, 'b')}</div>${N.blocked(S.run, e.a[2]) && N.blocked(S.run, e.b[2]) ? btn('pass', '繼續走', 'main') : ''}</section>`);
+}
+const settle = msg => { sfx.tap(); close(); done(); toast(msg); };
+// 會考假名的怪談：不計時，答錯會告訴你正確答案
+const ASKS = { listen: '聽聲音，選假名', mirror: '哪一個字左右寫反了？', chain: '這個怎麼唸？', spell: '自己拼出來' };
+function exam(x) {
+  if (x.over) return settle(N.reward(S.run, x, rnd));
+  const { k, opts } = x.items[x.i], kana = jp(YOKAI[k].kana), glyph = x.kind === 'listen' || x.kind === 'mirror';
+  const card = x.kind === 'mirror' ? '' : x.kind === 'listen' ? (S.voice ? `<button class="ofuda sound" data-act="say" data-arg="${k}" aria-label="再聽一次">${SOUND}</button>` : `<div class="ofuda latin">${k}</div>`) : `<div class="ofuda">${kana}</div>`;
+  show('event exam', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">${EVENTS[S.run.pending.event].title}　${x.i + 1}／${x.items.length}</p><div class="q">${card}<p>${x.kind === 'listen' && !S.voice ? '這是哪個假名？' : ASKS[x.kind]}</p></div>
+    ${opts ? `<div class="opts">${opts.map((o, i) => `<button class="opt ${glyph ? 'kana' : ''}" data-act="reply" data-arg="${o}"><small>${i + 1}</small>${glyph ? jp(YOKAI[o].kana, x.kind === 'mirror' && o === k ? 'flip' : '') : o}</button>`).join('')}</div>` : `<form class="write"><input aria-label="輸入拼音" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="3"><button class="btn main">送出</button></form>`}</section>`);
+  if (x.kind === 'listen' && S.voice) say(k); $('.write input')?.focus({ preventScroll: true });
+  const f = $('.write'); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('input', f).value.trim().toLowerCase(); if (v) reply(v); };
+}
+async function reply(v) {
+  if (busy) return; const run = S.run, x = run.pending.exam, { k } = x.items[x.i], ok = N.reply(S, x, v); busy = true; save(); ok ? sfx.tap() : sfx.miss(); say(k);
+  app.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (o.dataset.arg === k) o.classList.add('right'); else if (o.dataset.arg === v) o.classList.add('wrong'); }); if ($('.write button')) $('.write button').disabled = true;
+  $('.exam .q p').innerHTML = `${ok ? '答對了' : '可惜'}，${jp(YOKAI[k].kana)} 唸 <strong>${k}</strong>`; await wait(ok ? 800 : 1900); busy = false; if (S.run === run && screen === 'event exam') exam(x);
 }
 function done() { const run = S.run; run.pending = null; run.prev = run.row; map(); }
 
@@ -287,8 +311,8 @@ async function skill(k) {
 }
 function won() {
   const type = B.type, run = B.run, w = L.winBattle(S, B); if (run.mode === 'story') return stageEnd(true, run, w.got); B = null; if (type === 'boss') return finish(true, w.got);
-  S.run.prev = S.run.row; if (w.relic) S.run.pending = { from: 'elite', list: L.relicChoices(S.run, rnd) }; save();
-  if (w.got.length) return sealed(w.got, () => { map(); toast(`得到 ${w.coins} 文`); }); map(); toast(`得到 ${w.coins} 文${w.coins > 10 ? '，答得漂亮' : ''}${w.healed ? '，清酒回復 1 點魂' : ''}`);
+  S.run.prev = S.run.row; if (w.relic) S.run.pending = { from: 'elite', list: N.choices(S.run, rnd) }; save();
+  if (w.got.length) return sealed(w.got, () => { map(); toast(`得到 ${w.coins} 文`); }); map(); toast(`得到 ${w.coins} 文${w.coins > 10 ? '，答得漂亮' : ''}${w.healed ? `，清酒回復 ${w.healed} 點魂` : ''}`);
 }
 let sealNext;
 function sealed(list, next) {
@@ -321,7 +345,7 @@ function detail(k) {
   const y = YOKAI[k], s = S.k[k], inTeam = S.team.includes(k), all = s.ok + s.miss;
   open(`<div class="lesson"><div class="who">${img(k)}<h2 class="tate" lang="ja"><ruby>${y.name}<rt>${y.yomi}</rt></ruby></h2></div>
     <div class="glyph">${strokes(k)}<div><strong class="romaji">${k}</strong><button class="btn hear" data-act="say" data-arg="${k}">${SOUND}聽 ${jp(y.kana)}</button><button class="btn small" data-act="sayname" data-arg="${k}">聽名字</button><button class="btn small" data-act="redraw">再寫一次</button></div></div>
-    <p class="how">${y.say}</p><p class="memo">${y.memo}</p><p class="skillbox"><b>${skillOf(k).name}</b>${skillOf(k).text}（充能 ${L.fullOf(k)} 題）${L.power(s) ? '' : '（還沒解鎖）'}</p><div class="grow"><p>${lvTag(s)}<span class="xp">${Array.from({ length: L.NEED[s.lv] || 0 }, (_, i) => `<i class="${i < s.xp ? 'on' : ''}"></i>`).join('')}</span></p><p>${HOW(s)}一局最多升一級。</p></div><section class="lore"><h3>妖怪介紹</h3><p><b>${y.zh}</b></p>${(LORE[k] || y.desc).split('\n').map(p => `<p>${p}</p>`).join('')}</section><p class="stat">答對 ${s.ok}／${all} 題，目前連對 ${s.streak} 題</p></div>
+    <p class="how">${y.say}</p><p class="memo">${y.memo}</p><p class="skillbox"><b>${skillOf(k).name}</b>${skillOf(k).text}（充能 ${L.fullOf(k)} 題）${L.power(s) ? '' : '（還沒解鎖）'}</p><div class="grow"><p>${lvTag(s)}<span class="xp">${Array.from({ length: L.NEED[s.lv] || 0 }, (_, i) => `<i class="${i < s.xp ? 'on' : ''}"></i>`).join('')}</span></p><p>${HOW(s)}一局最多升一級。</p></div><section class="lore"><h3>妖怪介紹</h3><p><b>${y.zh}</b></p>${(LORE[k] || y.desc).split('\n').map(p => `<p>${p}</p>`).join('')}</section><p class="stat">答對 ${s.ok}／${all} 題，目前連對 ${s.streak} 題${s.mix.length ? `<br>最近容易和 ${s.mix.map(x => jp(YOKAI[x].kana)).join('、')} 搞混` : ''}</p></div>
     <div class="row">${s.caught && screen === 'codex' ? btn('team', inTeam ? '離開隊伍' : '加入隊伍', '', k) : ''}${btn('close', '關閉', 'main')}</div>`, 'tall');
   say(k);
 }
@@ -343,7 +367,7 @@ function importCode() {
 }
 function settings() {
   const sw = (k, t) => `<button class="switch" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${!!S[k]}"><span>${t}</span><i></i></button>`;
-  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社換御守、在茶屋點菜，天亮就歸零。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續。</li></ul>
+  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續。</li></ul>
     <h3>聲音</h3>${sw('voice', '假名發音')}${sw('sfx', '三味線與音效')}${btn('say', '試聽 あ', 'small', 'a')}
     <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0），已剪去空白並調整音量；妖怪名字除了鬼和狐，是用單音錄音拼接、調整音高與長度而成。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
 }
@@ -351,15 +375,22 @@ function settings() {
 // ── 操作 ──
 const ACT = {
   scroll: () => { close(); chapters(); }, stage, tale: () => tale(), gate: () => { close(); gate(); }, tier: d => { tier = +d; const y = $('.paper').scrollTop; gate(); $('.paper').scrollTop = y; }, depart: () => { L.startRun(S, tier, rnd); map(); }, send,
-  event: a => { const [id, i] = a.split('.'), msg = L.event(S, S.run, EVENTS[id][i][2], rnd); sfx.tap(); done(); toast(msg); },
+  event: a => {
+    const [id, i, r] = a.split('.'), what = EVENTS[id][i][2], run = S.run, from = !r && N.pickFrom(run, what);
+    if (what.startsWith('exam-')) { run.pending = { event: id, exam: N.makeExam(S, what.slice(5), rnd) }; save(); return exam(run.pending.exam); }
+    if (from) return choose({ sell: '要賣掉哪一樣？', bless: '要供奉哪一樣？', swap: '要換掉哪一樣？' }[what], from, 'event', a + '.', what === 'bless'); settle(N.act(S, run, what, rnd, r));
+  },
+  reply: v => reply(v), lot: () => { const p = S.run.pending, r = !p.lot && N.lot(S.run, rnd); if (!r) return; p.lot = r[0]; p.list = p.list.filter(x => !S.run.relics.includes(x)); again(`${r[0]}：${r[1]}`); },
+  ema: () => { const weak = N.weakest(S); open(`<h2>要寫哪個假名？</h2><p>選不熟的最划算。弱點和走音排在前面。</p><div class="chips many">${weak.map(k => `<button data-act="wish" data-arg="${k}" class="${S.k[k].off || L.isWeak(S.k[k]) ? 'weakly' : ''}">${jp(YOKAI[k].kana)}</button>`).join('')}</div>${btn('close', '再想想')}`); },
+  wish: k => { if (N.wish(S.run, k)) again(`繪馬寫上了「${YOKAI[k].kana}」`); }, offer: () => choose('要供奉哪一樣？', N.canUp(S.run), 'offerup', '', true), offerup: r => { if (N.offer(S.run, r)) again(`${RELICS[r].name}變強了`); },
   abandon: () => open(`<h2>放棄這一夜？</h2><p>熟練度和妖怪都會留下，只是要重新出發。</p><div class="row">${btn('abandonyes', '放棄')}${btn('close', '再想想', 'main')}</div>`), abandonyes: () => { S.run = null; save(); close(); home(); },
   home: () => { if (B) return open(`<h2>要離開戰鬥嗎？</h2><p>這場戰鬥會重來，已經答過的題目會算進熟練度。</p><div class="row">${btn('leave', '離開')}${btn('close', '繼續打', 'main')}</div>`); close(); home(); },
-  leave: () => { const run = B.run; if (run === S.run) { run.col--; run.row = run.prev ?? 0; } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
+  leave: () => { const run = B.run; if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
   codex, savecode, settings, relics, close, copy, detail, team, skill, key, import: importCode,
   importyes: () => { S = { ...importCode.d, voice: S.voice, sfx: S.sfx }; tier = 0; save(); close(); home(); toast('讀取完成。'); },
   wipe: () => open(`<h2>清除所有進度？</h2><p>假名、妖怪和熟練度都會歸零，沒辦法復原。建議先複製存檔碼。</p><div class="row">${btn('wipeyes', '清除')}${btn('close', '取消', 'main')}</div>`), wipeyes: () => { S = L.newSave(); tier = 0; syncAudio(); save(); close(); home(); },
   toggle: k => { S[k] = S[k] ? 0 : 1; syncAudio(); save(); $(`.switch[data-arg=${k}]`, modal).setAttribute('aria-checked', !!S[k]); },
-  node: r => enter(+r), pass: () => done(), relic: r => { const p = S.run.pending; if (p.from !== 'shrine') { L.takeRelic(S.run, r); sfx.seal(); return done(); } if (!L.buy(S.run, r)) return; sfx.seal(); p.list = p.list.filter(x => x !== r); save(); toast(`換到${RELICS[r].name}`); relic(p); }, rest: h => { L.rest(S.run, h); sfx.skill(); done(); },
+  node: r => enter(+r), pass: () => done(), relic: r => { const p = S.run.pending; if (p.from !== 'shrine') { N.take(S.run, r); sfx.seal(); return done(); } if (!N.buy(S.run, r)) return; p.list = p.list.filter(x => x !== r); again(`換到${RELICS[r].name}`); }, rest: h => { N.rest(S.run, h); sfx.skill(); done(); },
   say: k => { if (!audio.voice) return toast('發音目前是關閉的，可以在說明設定裡打開。'); say(k); }, sayname: k => { if (!audio.voice) return toast('發音目前是關閉的，可以在說明設定裡打開。'); say(k, true); }, redraw: (_, el) => redraw(el.closest('.glyph')),
   learned: k => { L.learn(S, B.run, k); save(); battle(); intro(YOKAI[k].name, () => ask()); }, answer: v => resolve(v), next: () => { const f = pendingNext; pendingNext = null; f?.(); }, sealnext: () => sealNext(),
   cant: () => { if (busy) return; B.q.type = 'find'; renderAsk(); }, unknown: () => toast('還沒遇到牠。走到繪卷的那一章就會出現。'),
@@ -367,7 +398,7 @@ const ACT = {
 document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
 document.addEventListener('click', e => { unlock(); if (e.target === modal && !$('.scroll', modal)) return close(); const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act](el.dataset.arg, el); });
 document.addEventListener('keydown', e => {
-  unlock(); if (e.target.matches('textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  unlock(); if (e.target.matches('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (modal.className) { if (e.key === 'Escape' && !$('.scroll', modal)) close(); return; }
   const main = $('.btn.main', app);
   if (screen === 'battle' && B?.q && !busy) {
@@ -375,6 +406,7 @@ document.addEventListener('keydown', e => {
     if (B.q.type === 'spell' && /^[a-z]$/i.test(e.key)) return key(e.key.toLowerCase()); if (B.q.type === 'spell' && e.key === 'Backspace') return key('⌫'); if (B.q.type === 'spell' && e.key === 'Enter') { e.preventDefault(); return send(); }
     if (e.key === ' ' && B.q.type === 'listen') { e.preventDefault(); return say(B.q.k); }
   }
+  if (screen === 'event exam' && /^[1-4]$/.test(e.key)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && main && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); main.click(); }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && B && !busy) paint(); });

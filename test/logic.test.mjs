@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, EVENTS } from '../js/data.js'; import { SKILLS, BONUS, skillText } from '../js/skills.js'; import { STORY } from '../js/story.js';
+import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, EVENTS } from '../js/data.js'; import * as N from '../js/night.js'; import { SKILLS, BONUS, skillText } from '../js/skills.js'; import { STORY } from '../js/story.js';
 import { rng } from './rng.mjs';
 const adv = b => b.run.mode === 'adv';
 // 自動打一場；acc 是答對率，sec 是每題花幾秒
@@ -26,11 +26,15 @@ function night(s, d, acc, sec, rnd, log = newLog()) {
   const run = L.startRun(s, d, rnd);
   while (true) {
     const opts = L.reachable(run); run.row = L.pick(opts, rnd); run.col++; const { type } = run.map[run.col][run.row];
-    if (type === 'rest') { L.rest(run, run.hp < run.max - 3 && run.coins >= L.PRICE.feast ? 'feast' : run.hp < run.max - 1 ? 'tea' : 'tune'); continue; }
-    if (type === 'shrine') { for (const r of L.relicChoices(run, rnd)) L.buy(run, r); continue; }
-    if (type === 'event') { const e = EVENTS[L.eventId(rnd)]; assert.ok(L.event(s, run, L.pick([e.a, e.b], rnd)[2], rnd)); assert.ok(run.hp > 0); continue; }
+    if (type === 'rest') { N.rest(run, run.hp < run.max - 3 && run.coins >= N.COST.feast ? 'feast' : run.hp < run.max - 1 ? 'tea' : 'tune'); continue; }
+    if (type === 'shrine') { for (const r of N.choices(run, rnd, true)) N.buy(run, r); N.wish(run, N.weakest(s)[0]); if (N.canUp(run)[0]) N.offer(run, N.canUp(run)[0]); if (rnd() < .3) N.lot(run, rnd); continue; }
+    if (type === 'event') {
+      const e = EVENTS[N.eventId(run, rnd)], ok = [e.a, e.b].filter(o => !N.blocked(run, o[2])); assert.ok(ok.length, e.title); const what = L.pick(ok, rnd)[2];
+      if (what.startsWith('exam-')) { const x = N.makeExam(s, what.slice(5), rnd); while (!x.over) { const { k, opts } = x.items[x.i]; if (opts) assert.ok(opts.includes(k)); N.reply(s, x, rnd() < acc ? k : 'x'); } assert.ok(N.reward(run, x, rnd)); }
+      else { const from = N.pickFrom(run, what); assert.ok(N.act(s, run, what, rnd, from && L.pick(from, rnd))); } assert.ok(run.hp > 0 && run.hp <= run.max && run.coins >= 0, what); continue;
+    }
     const b = L.startBattle(s, run, type, rnd, run.map[run.col][run.row].keys); assert.ok(run.coins >= 0); if (!fight(s, b, acc, sec, rnd, log)) { s.run = null; return false; }
-    const w = L.winBattle(s, b); if (type === 'boss') { L.winRun(s); s.run = null; return true; } if (w.relic) L.takeRelic(run, L.relicChoices(run, rnd)[0]);
+    const w = L.winBattle(s, b); if (type === 'boss') { L.winRun(s); s.run = null; return true; } if (w.relic) N.take(run, N.choices(run, rnd)[0]);
   }
 }
 const done = {}, learned = (seed = 1) => { if (!done[seed]) { const s = done[seed] = L.newSave(), r = rng(seed); ROWS.forEach((_, i) => chapter(s, i, .9, r)); } return structuredClone(done[seed]); };
@@ -90,7 +94,7 @@ test('試玩版的存檔碼和存檔都能接著玩', () => {
 });
 test('銅錢：鬼火賺最多，全對又快有獎勵，買不起就不能買', () => {
   const b = (type, more) => ({ run: { mode: 'adv' }, type, asked: 8, quick: 8, missed: 0, ...more }); assert.equal(L.earn(b('battle')), 15); assert.equal(L.earn(b('battle', { missed: 1, quick: 1 })), 10); assert.equal(L.earn(b('elite')), 5); assert.equal(L.earn({ ...b('battle'), run: { mode: 'story' } }), 0);
-  const s = learned(), run = L.startRun(s, 1, rng(1)); assert.equal(L.buy(run, 'suna'), false); run.coins = 20; assert.ok(L.buy(run, 'suna')); assert.equal(run.coins, 5);
+  const s = learned(), run = L.startRun(s, 1, rng(1)); assert.equal(N.buy(run, 'suna'), false); run.coins = 20; assert.ok(N.buy(run, 'suna')); assert.equal(run.coins, 5);
   const n = run.map[0][0]; assert.equal(n.keys.length, 2); assert.deepEqual(L.startBattle(s, run, 'battle', rng(2), n.keys).waves.map(w => w.key), n.keys);
   const old = structuredClone(s); delete old.run.coins; assert.equal(L.normalize(old).run.coins, 0);
 });
