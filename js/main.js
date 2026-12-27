@@ -43,6 +43,10 @@ const redraw = el => { const o = $('.strokes', el), n = o.cloneNode(true); o.rep
 function toast(t) { const el = $('#toast'); el.textContent = t; el.className = 'on'; clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 2600); }
 function show(name, html) { screen = name; app.className = name; app.innerHTML = html; scrollTo(0, 0); }
 function open(html, cls = '') { modal.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`; modal.className = 'on'; ($('.sheet button.main', modal) || $('.sheet button', modal))?.focus({ preventScroll: true }); }
+// 暫停：視窗開著時倒數會停，樣式表同時把題目藏起來
+const canPause = () => screen === 'battle' && B && !modal.className;
+function pause() { if (canPause()) open(`<h2>暫停中</h2><p>時間停住了，題目先收起來。</p>${btn('resume', '繼續', 'main')}`, 'paused'); }
+function resume() { close(); if (B?.q?.type === 'listen' && !busy && screen === 'battle') say(B.q.k); }
 function close() { modal.className = ''; modal.innerHTML = ''; }
 
 // ── 首頁 ──
@@ -211,7 +215,7 @@ function battle() {
       <div class="foe ${e.elite ? 'elite' : ''}">${img(e.art || e.key)}</div>${img('hero', 'hero')}
       ${!e.key ? `<div class="plate"><span class="tate" lang="ja">${foeName(e)}</span></div>` : `<button class="plate" data-act="sayname" data-arg="${e.key}" aria-label="重聽妖怪名字 ${foeName(e)}"><span class="tate" lang="ja">${foeName(e)}</span>${SOUND}</button>`}
       <div class="foebar"><div class="hp"><i style="width:${e.hp / e.max * 100}%"></i></div><span class="num">${e.hp}</span>${e.cdMax ? `<span class="cd"></span>` : ''}${boss || S.k[e.key].caught ? '' : '<span class="seal"></span>'}</div>
-      <div class="combo"></div><div class="fx"></div>
+      <div class="combo"></div><div class="fx"></div><button class="ico pause" data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" fill="none"/></svg></button>
       ${B.waves.length > 1 ? `<div class="count">第 ${B.i + 1}／${B.waves.length} 隻</div>` : ''}
     </div>
     <div class="timer" ${B.run.mode === 'adv' ? '' : 'hidden'}><i></i></div><div class="ask"></div><div class="team"></div>`);
@@ -367,7 +371,7 @@ function importCode() {
 }
 function settings() {
   const sw = (k, t) => `<button class="switch" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${!!S[k]}"><span>${t}</span><i></i></button>`;
-  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續。</li></ul>
+  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續，Esc 暫停。</li><li><b>暫停</b>戰鬥畫面右下的按鈕。時間會停，題目會收起來；切到別的 App 也會自動暫停。</li></ul>
     <h3>聲音</h3>${sw('voice', '假名發音')}${sw('sfx', '三味線與音效')}${btn('say', '試聽 あ', 'small', 'a')}
     <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0），已剪去空白並調整音量；妖怪名字除了鬼和狐，是用單音錄音拼接、調整音高與長度而成。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
 }
@@ -386,7 +390,7 @@ const ACT = {
   abandon: () => open(`<h2>放棄這一夜？</h2><p>熟練度和妖怪都會留下，只是要重新出發。</p><div class="row">${btn('abandonyes', '放棄')}${btn('close', '再想想', 'main')}</div>`), abandonyes: () => { S.run = null; save(); close(); home(); },
   home: () => { if (B) return open(`<h2>要離開戰鬥嗎？</h2><p>這場戰鬥會重來，已經答過的題目會算進熟練度。</p><div class="row">${btn('leave', '離開')}${btn('close', '繼續打', 'main')}</div>`); close(); home(); },
   leave: () => { const run = B.run; if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
-  codex, savecode, settings, relics, close, copy, detail, team, skill, key, import: importCode,
+  codex, savecode, settings, relics, pause, resume, close, copy, detail, team, skill, key, import: importCode,
   importyes: () => { S = { ...importCode.d, voice: S.voice, sfx: S.sfx }; tier = 0; save(); close(); home(); toast('讀取完成。'); },
   wipe: () => open(`<h2>清除所有進度？</h2><p>假名、妖怪和熟練度都會歸零，沒辦法復原。建議先複製存檔碼。</p><div class="row">${btn('wipeyes', '清除')}${btn('close', '取消', 'main')}</div>`), wipeyes: () => { S = L.newSave(); tier = 0; syncAudio(); save(); close(); home(); },
   toggle: k => { S[k] = S[k] ? 0 : 1; syncAudio(); save(); $(`.switch[data-arg=${k}]`, modal).setAttribute('aria-checked', !!S[k]); },
@@ -396,10 +400,11 @@ const ACT = {
   cant: () => { if (busy) return; B.q.type = 'find'; renderAsk(); }, unknown: () => toast('還沒遇到牠。走到繪卷的那一章就會出現。'),
 };
 document.addEventListener('pointerdown', unlock, { passive: true }); document.addEventListener('touchend', unlock, { passive: true });
-document.addEventListener('click', e => { unlock(); if (e.target === modal && !$('.scroll', modal)) return close(); const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act](el.dataset.arg, el); });
+document.addEventListener('click', e => { unlock(); if (e.target === modal && !$('.scroll, .paused', modal)) return close(); const el = e.target.closest('[data-act]'); if (el && !el.disabled) ACT[el.dataset.act](el.dataset.arg, el); });
 document.addEventListener('keydown', e => {
   unlock(); if (e.target.matches('textarea, input') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (modal.className) { if (e.key === 'Escape' && !$('.scroll', modal)) close(); return; }
+  if (modal.className) { if (e.key === 'Escape' && !$('.scroll', modal)) $('.paused', modal) ? resume() : close(); return; }
+  if (e.key === 'Escape' && canPause()) return pause();
   const main = $('.btn.main', app);
   if (screen === 'battle' && B?.q && !busy) {
     if (/^[1-4]$/.test(e.key) && B.q.options) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
@@ -409,5 +414,5 @@ document.addEventListener('keydown', e => {
   if (screen === 'event exam' && /^[1-4]$/.test(e.key)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && main && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); main.click(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && B && !busy) paint(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (B?.run.mode === 'adv') pause(); } else if (B && !busy) paint(); });
 home();
