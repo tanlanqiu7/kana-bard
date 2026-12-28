@@ -174,7 +174,7 @@ const settle = msg => { sfx.tap(); close(); done(); toast(msg); };
 const ASKS = { listen: '聽聲音，選假名', mirror: '哪一個字左右寫反了？', chain: '這個怎麼唸？', spell: '自己拼出來' };
 function exam(x) {
   if (x.over) return settle(N.reward(S.run, x, rnd));
-  const { k, opts } = x.items[x.i], kana = jp(YOKAI[k].kana), glyph = x.kind === 'listen' || x.kind === 'mirror';
+  busy = false; const { k, opts } = x.items[x.i], kana = jp(YOKAI[k].kana), glyph = x.kind === 'listen' || x.kind === 'mirror';
   const card = x.kind === 'mirror' ? '' : x.kind === 'listen' ? (S.voice ? `<button class="ofuda sound" data-act="say" data-arg="${k}" aria-label="再聽一次">${SOUND}</button>` : `<div class="ofuda latin">${k}</div>`) : `<div class="ofuda">${kana}</div>`;
   show('event exam', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">${EVENTS[S.run.pending.event].title}　${x.i + 1}／${x.items.length}</p><div class="q">${card}<p>${x.kind === 'listen' && !S.voice ? '這是哪個假名？' : ASKS[x.kind]}</p></div>
     ${opts ? `<div class="opts">${opts.map((o, i) => `<button class="opt ${glyph ? 'kana' : ''}" data-act="reply" data-arg="${o}"><small>${i + 1}</small>${glyph ? jp(YOKAI[o].kana, x.kind === 'mirror' && o === k ? 'flip' : '') : o}</button>`).join('')}</div>` : `<form class="write"><input aria-label="輸入拼音" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="3"><button class="btn main">送出</button></form>`}</section>`);
@@ -314,7 +314,7 @@ async function skill(k) {
   if (r.down) busy = true; paint(); await play(r.ev); if (B === b && r.down) after(r);
 }
 function won() {
-  const type = B.type, run = B.run, w = L.winBattle(S, B); if (run.mode === 'story') return stageEnd(true, run, w.got); B = null; if (type === 'boss') return finish(true, w.got);
+  const type = B.type, run = B.run, w = L.winBattle(S, B); if (run.mode === 'story') return stageEnd(true, run, w.got); B = null; busy = false; if (type === 'boss') return finish(true, w.got);
   S.run.prev = S.run.row; if (w.relic) S.run.pending = { from: 'elite', list: N.choices(S.run, rnd) }; save();
   if (w.got.length) return sealed(w.got, () => { map(); toast(`得到 ${w.coins} 文`); }); map(); toast(`得到 ${w.coins} 文${w.coins > 10 ? '，答得漂亮' : ''}${w.healed ? `，清酒回復 ${w.healed} 點魂` : ''}`);
 }
