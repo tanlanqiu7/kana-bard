@@ -129,7 +129,7 @@ function map() {
   run.map.forEach((col, c) => col.forEach((n, r) => {
     const [x, y] = pos(c, r), now = c === run.col && r === run.row, go = c === run.col + 1 && can.includes(r), t = NODES[n.type];
     for (const to of n.to) { const [x2, y2] = pos(c + 1, to); lines += `<path class="${now ? 'on' : ''}" d="M${x},${y} C${(x + x2) / 2},${y} ${(x + x2) / 2},${y2} ${x2},${y2}"/>`; }
-    nodes += `<button class="node ${n.type} ${go ? 'go' : ''} ${now ? 'now' : ''} ${c <= run.col ? 'past' : ''}" style="left:${x}%;top:${y}%" ${go ? `data-act="node" data-arg="${r}"` : 'disabled'} aria-label="${t.name}，${t.sub}${n.keys ? '，' + n.keys.map(k => YOKAI[k].kana).join('、') : ''}"><b>${t.name}</b><i>${n.keys ? n.keys.map(k => `<span class="${S.k[k].off || L.isWeak(S.k[k]) ? 'weakly' : ''}">${jp(YOKAI[k].kana)}</span>`).join('') : t.sub}</i></button>`;
+    nodes += `<button class="node ${n.type} ${go ? 'go' : ''} ${now ? 'now' : ''} ${c <= run.col ? 'past' : ''}" style="left:${x}%;top:${y}%" ${go ? `data-act="node" data-arg="${r}"` : 'disabled'} aria-label="${t.name}，${n.kind === 'exam' ? '考字' : t.sub}${n.keys ? '，' + n.keys.map(k => YOKAI[k].kana).join('、') : ''}"><b>${t.name}</b><i>${n.keys ? n.keys.map(k => `<span class="${S.k[k].off || L.isWeak(S.k[k]) ? 'weakly' : ''}">${jp(YOKAI[k].kana)}</span>`).join('') : n.kind === 'exam' ? '考字' : t.sub}</i></button>`;
   }));
   const [hx, hy] = run.col < 0 ? [92, 70] : pos(run.col, run.row);
   show('map', `${bar(run)}<div class="path"><div class="long"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}<div class="me" style="left:${hx}%;top:${hy}%">${img('hero')}</div></div></div>
@@ -142,21 +142,21 @@ function bar(run) {
     ${run.mode === 'story' ? `<span class="relics">第${NUM[run.ch + 1]}章</span>` : `<span class="coins" aria-label="銅錢 ${run.coins} 文">${run.coins}<small>文</small></span><button class="relics" data-act="relics" aria-label="查看身上的御守">${run.relics.length || run.atk ? run.relics.map(r => `<b>${RELICS[r].name[0]}</b>`).join('') + (run.atk ? `<b>琴${run.atk > 1 ? run.atk : ''}</b>` : '') : '<span>還沒有御守</span>'}</button>`}</header>`;
 }
 const rtext = (r, lv = 1) => RELICS[r].text[lv - 1];
-function relics() { const run = S.run; open(`<h2>身上的御守</h2>${run.relics.length || run.atk || run.ema ? `<ul class="list">${run.relics.map(r => `<li><b>${RELICS[r].name}${L.rl(run, r) > 1 ? '・供奉' : ''}</b>${rtext(r, L.rl(run, r))}</li>`).join('')}${run.ema ? `<li><b>繪馬</b>寫了 ${jp(YOKAI[run.ema.k].kana)}，已經拿到 ${run.ema.got} 文</li>` : ''}${run.atk ? `<li><b>練過琴</b>每次攻擊傷害 +${run.atk}</li>` : ''}</ul>` : '<p>還沒有。在神社用銅錢換，或打倒鳥居的強敵就能拿到。</p>'}${btn('close', '關閉', 'main')}`); }
+function relics() { const run = S.run; open(`<h2>身上的御守</h2>${run.relics.length || run.atk || run.ema || run.child || run.gourd || run.trial || run.debt || run.half || run.solo ? `<ul class="list">${run.relics.map(r => `<li><b>${RELICS[r].name}${L.rl(run, r) > 1 ? '・供奉' : ''}</b>${rtext(r, L.rl(run, r))}</li>`).join('')}${[[run.child, '座敷童子', `每場勝利多 4 文，再答錯 ${run.child} 次就離開`], [run.gourd, '葫蘆', '魂歸零時救你一次'], [run.trial, '修行', `再打贏 ${run.trial} 場，攻擊 +2`], [run.debt, '賒帳', `還欠 ${run.debt} 文`], [run.half, '迷途之家', '下一間神社半價'], [run.solo, '躲起來', '下一次遇到的鬼火只剩 1 隻']].map(([on, name, text]) => on ? `<li><b>${name}</b>${text}</li>` : '').join('')}${run.ema ? `<li><b>繪馬</b>寫了 ${jp(YOKAI[run.ema.k].kana)}，已經拿到 ${run.ema.got} 文</li>` : ''}${run.atk ? `<li><b>練過琴</b>每次攻擊傷害 +${run.atk}</li>` : ''}</ul>` : '<p>還沒有。在神社用銅錢換，或打倒鳥居的強敵就能拿到。</p>'}${btn('close', '關閉', 'main')}`); }
 function enter(r) {
   const run = S.run; run.col++; run.row = r; const { type } = run.map[run.col][r]; sfx.tap();
   if (type === 'rest') { run.pending = 'rest'; save(); return rest(); }
   if (type === 'shrine') return offer('shrine');
-  if (type === 'event') { run.pending = { event: N.eventId(run, rnd) }; save(); return tell(run.pending.event); }
+  if (type === 'event') { run.pending = { event: N.eventId(run, rnd, run.map[run.col][r].kind) }; save(); return tell(run.pending.event); }
   B = L.startBattle(S, run, type, rnd, run.map[run.col][r].keys); save(); if (type === 'boss') { battle(); intro('首領　餓者髑髏', () => ask()); } else wave();
 }
-function offer(from) { S.run.pending = { from, list: N.choices(S.run, rnd, from === 'shrine') }; save(); relic(S.run.pending); }
+function offer(from) { S.run.pending = { from, list: N.choices(S.run, rnd, from === 'shrine'), half: S.run.half }; S.run.half = false; save(); relic(S.run.pending); }
 function relic(p) {
   if (p === 'rest') return rest(); if (p.exam) return exam(p.exam); if (p.event) return tell(p.event);
-  const run = S.run, shop = p.from === 'shrine', C = N.COST;
-  const ware = r => `<button class="omamori rare${RELICS[r].rare}" data-act="relic" data-arg="${r}" ${shop && run.coins < N.priceOf(r) ? 'disabled' : ''}><b>${RELICS[r].name}<em>${RARE[RELICS[r].rare]}${shop ? `・${N.priceOf(r)} 文` : ''}</em></b><span>${rtext(r)}</span></button>`;
-  const job = (what, name, cost, text, off) => `<button class="omamori" data-act="${what}" ${off || run.coins < cost ? 'disabled' : ''}><b>${name}<em>${cost} 文</em></b><span>${off || text}</span></button>`;
-  show('event', `<div class="view v-shrine"></div><section class="paper ${shop ? 'shop' : ''}"><div class="head"><h2>${shop ? '深夜的神社' : '強敵留下的東西'}</h2>${shop ? `<span class="coins" aria-label="銅錢 ${run.coins} 文">${run.coins}<small>文</small></span>` : ''}</div><p>${shop ? '御守和祈求的效果都到天亮為止。' : '選一樣帶走，效果到天亮為止。'}</p><div class="cards">${p.list.map(ware).join('')}</div>${shop ? `<div class="cards jobs">${job('lot', '抽籤', C.lot, '運氣好有稀有御守，運氣差少 1 點魂', p.lot && `抽過了：${p.lot}`)}${job('ema', '寫繪馬', C.ema, '選一個字今晚更常出現，答對傷害 +3、多 1 文（最多 10 文）', run.ema && `已經寫了「${YOKAI[run.ema.k].kana}」`)}${job('offer', '供奉', C.offer, '讓一樣御守變強', !N.canUp(run).length && '沒有可以供奉的御守')}</div>${btn('pass', '離開神社')}` : p.list.length ? '' : btn('pass', '什麼都沒有，繼續走', 'main')}</section>`);
+  const run = S.run, shop = p.from === 'shrine', C = N.COST, fee = n => N.price(run, n);
+  const ware = r => `<button class="omamori rare${RELICS[r].rare}" data-act="relic" data-arg="${r}" ${shop && run.coins < fee(N.priceOf(r)) ? 'disabled' : ''}><b>${RELICS[r].name}<em>${RARE[RELICS[r].rare]}${shop ? `・${fee(N.priceOf(r))} 文` : ''}</em></b><span>${rtext(r)}</span></button>`;
+  const job = (what, name, cost, text, off) => `<button class="omamori" data-act="${what}" ${off || run.coins < fee(cost) ? 'disabled' : ''}><b>${name}<em>${fee(cost)} 文</em></b><span>${off || text}</span></button>`;
+  show('event', `<div class="view v-shrine"></div><section class="paper ${shop ? 'shop' : ''}"><div class="head"><h2>${shop ? '深夜的神社' : '強敵留下的東西'}</h2>${shop ? `<span class="coins" aria-label="銅錢 ${run.coins} 文">${run.coins}<small>文</small></span>` : ''}</div><p>${shop ? p.half ? '今晚全部半價，效果到天亮為止。' : '御守和祈求的效果都到天亮為止。' : '選一樣帶走，效果到天亮為止。'}</p><div class="cards">${p.list.map(ware).join('')}</div>${shop ? `<div class="cards jobs">${job('lot', '抽籤', C.lot, '運氣好有稀有御守，運氣差少 1 點魂', p.lot && `抽過了：${p.lot}`)}${job('ema', '寫繪馬', C.ema, '選一個字今晚更常出現，答對傷害 +3、多 1 文（最多 10 文）', run.ema && `已經寫了「${YOKAI[run.ema.k].kana}」`)}${job('offer', '供奉', C.offer, '讓一樣御守變強', !N.canUp(run).length && '沒有可以供奉的御守')}</div>${btn('pass', '離開神社')}` : p.list.length ? '' : btn('pass', '什麼都沒有，繼續走', 'main')}</section>`);
 }
 // 供奉、賣掉、交換時挑一樣御守
 function choose(title, list, act, arg, up) { open(`<h2>${title}</h2><div class="cards">${list.map(r => `<button class="omamori" data-act="${act}" data-arg="${arg}${r}"><b>${RELICS[r].name}</b><span>${rtext(r, L.rl(S.run, r))}${up ? `<br>供奉後：${rtext(r, 2)}` : ''}</span></button>`).join('')}</div>${btn('close', '再想想')}`); }
@@ -166,25 +166,43 @@ function rest() {
   show('event', `<div class="view v-tea"></div><section class="paper"><h2>路邊的茶屋</h2><p>老闆娘端來熱茶，問你要不要彈一段。</p><div class="cards two"><button class="omamori" data-act="rest" data-arg="tea"><b>喝茶休息</b><span>回復 3 點魂（現在 ${run.hp}／${run.max}）</span></button><button class="omamori" data-act="rest" data-arg="feast" ${run.coins < N.COST.feast ? 'disabled' : ''}><b>點一桌好菜・${N.COST.feast} 文</b><span>魂全部回復（你有 ${run.coins} 文）</span></button><button class="omamori" data-act="rest" data-arg="tune"><b>調弦練琴</b><span>到天亮前，攻擊傷害 +1</span></button></div></section>`);
 }
 function tell(id) {
-  const e = EVENTS[id], card = (o, i) => { const no = N.blocked(S.run, o[2]); return `<button class="omamori" data-act="event" data-arg="${id}.${i}" ${no ? 'disabled' : ''}><b>${o[0]}</b><span>${o[1]}${no ? `（${no}）` : ''}</span></button>`; };
-  show('event', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">怪談</p><h2>${e.title}</h2><p>${e.text}</p><div class="cards two">${card(e.a, 'a')}${card(e.b, 'b')}</div>${N.blocked(S.run, e.a[2]) && N.blocked(S.run, e.b[2]) ? btn('pass', '繼續走', 'main') : ''}</section>`);
+  const e = EVENTS[id], card = (o, i) => { const no = N.blocked(S.run, o[2], S); return `<button class="omamori" data-act="event" data-arg="${id}.${i}" ${no ? 'disabled' : ''}><b>${o[0]}</b><span>${o[1]}${no ? `（${no}）` : ''}</span></button>`; };
+  show('event', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">怪談</p><h2>${e.title}</h2><p>${e.text}</p><div class="cards two">${card(e.a, 'a')}${card(e.b, 'b')}</div>${N.blocked(S.run, e.a[2], S) && N.blocked(S.run, e.b[2], S) ? btn('pass', '繼續走', 'main') : ''}</section>`);
 }
 const settle = msg => { sfx.tap(); close(); done(); toast(msg); };
 // 會考假名的怪談：不計時，答錯會告訴你正確答案
-const ASKS = { listen: '聽聲音，選假名', mirror: '哪一個字左右寫反了？', chain: '這個怎麼唸？', spell: '自己拼出來' };
+const ASKS = { listen: '聽聲音，選假名', mirror: '哪一個字左右寫反了？', chain: '這個怎麼唸？', spell: '自己拼出來', pair: '聽聲音，選對的字', gap: '這一行漏了哪個字？', huge: '這是哪個字的一角？', rush: '這個怎麼唸？' };
+const paper = (x, count, body) => show('event exam', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">${EVENTS[S.run.pending.event].title}　${count}</p>${body}</section>`);
+function board(x) { // 點名與翻牌
+  busy = false; if (x.kind === 'order') return paper(x, `${x.i + 1}／${x.items.length}`, `<div class="q"><p>照五十音的順序點</p></div><div class="opts five">${x.board.map(k => `<button class="opt kana" data-act="reply" data-arg="${k}" ${x.items.slice(0, x.i).some(t => t.k === k) ? 'disabled' : ''}>${jp(YOKAI[k].kana)}</button>`).join('')}</div>`);
+  paper(x, `翻錯 ${x.wrong}／3`, `<div class="q"><p>把假名和拼音配成一對</p></div><div class="opts cards8">${x.cards.map((c, i) => { const open = x.up.includes(i) || x.done.includes(c.k); return `<button class="opt ${open ? c.kana ? 'kana' : '' : 'back'} ${x.done.includes(c.k) ? 'right' : ''}" data-act="flip" data-arg="${i}" ${open ? 'disabled' : ''} aria-label="${open ? c.k : `第 ${i + 1} 張牌`}">${open ? c.kana ? jp(YOKAI[c.k].kana) : c.k : ''}</button>`; }).join('')}</div>`);
+}
+async function flip(i) {
+  if (busy) return; const run = S.run, x = run.pending.exam, r = N.flip(x, +i); if (!r) return; sfx.tap(); if (x.cards[i].kana) say(x.cards[i].k); board(x); if (r === 'one') return;
+  busy = true; const up = x.up; x.up = []; save(); if (r === 'miss') sfx.miss(); await wait(r === 'match' ? 500 : 1100); busy = false; if (S.run === run && screen === 'event exam') exam(x);
+}
+// 河童相撲的 20 秒：看答案、開視窗、切到別的 App 時會停
+let race = 0;
+function startRace(x) {
+  clearInterval(race); let last = performance.now();
+  race = setInterval(() => {
+    const now = performance.now(), dt = Math.min(250, now - last) / 1000; last = now; if (S.run?.pending?.exam !== x || screen !== 'event exam') return clearInterval(race); if (busy || modal.className || document.hidden) return;
+    x.left = Math.max(0, x.left - dt); const i = $('.timer i'); if (i) i.style.transform = `scaleX(${x.left / 20})`; if (!x.left) { x.over = true; clearInterval(race); exam(x); }
+  }, 100);
+}
 function exam(x) {
-  if (x.over) return settle(N.reward(S.run, x, rnd));
-  busy = false; const { k, opts } = x.items[x.i], kana = jp(YOKAI[k].kana), glyph = x.kind === 'listen' || x.kind === 'mirror';
-  const card = x.kind === 'mirror' ? '' : x.kind === 'listen' ? (S.voice ? `<button class="ofuda sound" data-act="say" data-arg="${k}" aria-label="再聽一次">${SOUND}</button>` : `<div class="ofuda latin">${k}</div>`) : `<div class="ofuda">${kana}</div>`;
-  show('event exam', `<div class="view v-shrine"></div><section class="paper"><p class="eyebrow">${EVENTS[S.run.pending.event].title}　${x.i + 1}／${x.items.length}</p><div class="q">${card}<p>${x.kind === 'listen' && !S.voice ? '這是哪個假名？' : ASKS[x.kind]}</p></div>
-    ${opts ? `<div class="opts">${opts.map((o, i) => `<button class="opt ${glyph ? 'kana' : ''}" data-act="reply" data-arg="${o}"><small>${i + 1}</small>${glyph ? jp(YOKAI[o].kana, x.kind === 'mirror' && o === k ? 'flip' : '') : o}</button>`).join('')}</div>` : `<form class="write"><input aria-label="輸入拼音" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="3"><button class="btn main">送出</button></form>`}</section>`);
-  if (x.kind === 'listen' && S.voice) say(k); $('.write input')?.focus({ preventScroll: true });
+  if (x.over) return settle(N.reward(S.run, x, rnd)); if (x.kind === 'order' || x.kind === 'memory') return board(x); if (x.kind === 'rush') startRace(x);
+  busy = false; const { k, opts } = x.items[x.i], kana = jp(YOKAI[k].kana), ear = x.kind === 'listen' || x.kind === 'pair', glyph = ear || x.kind === 'mirror' || x.kind === 'gap';
+  const card = x.kind === 'mirror' ? '' : x.kind === 'gap' ? `<div class="sutra">${x.items[x.i].row.map(t => t === k ? '<i>？</i>' : jp(YOKAI[t].kana)).join('')}</div>` : x.kind === 'huge' ? `<div class="ofuda huge c${x.items[x.i].corner}">${kana}</div>` : ear ? (S.voice ? `<button class="ofuda sound" data-act="say" data-arg="${k}" aria-label="再聽一次">${SOUND}</button>` : `<div class="ofuda latin">${k}</div>`) : `<div class="ofuda">${kana}</div>`;
+  paper(x, x.kind === 'rush' ? `答對 ${x.right}` : `${x.i + 1}／${x.items.length}`, `${x.kind === 'rush' ? `<div class="timer"><i style="transform:scaleX(${x.left / 20})"></i></div>` : ''}<div class="q">${card}<p>${ear && !S.voice ? '這是哪個假名？' : ASKS[x.kind]}</p></div>
+    ${opts ? `<div class="opts">${opts.map((o, i) => `<button class="opt ${glyph ? 'kana' : ''}" data-act="reply" data-arg="${o}"><small>${i + 1}</small>${glyph ? jp(YOKAI[o].kana, x.kind === 'mirror' && o === k ? 'flip' : '') : o}</button>`).join('')}</div>` : `<form class="write"><input aria-label="輸入拼音" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="3"><button class="btn main">送出</button></form>`}`);
+  if (ear && S.voice) say(k); $('.write input')?.focus({ preventScroll: true });
   const f = $('.write'); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('input', f).value.trim().toLowerCase(); if (v) reply(v); };
 }
 async function reply(v) {
   if (busy) return; const run = S.run, x = run.pending.exam, { k } = x.items[x.i], ok = N.reply(S, x, v); busy = true; save(); ok ? sfx.tap() : sfx.miss(); say(k);
   app.querySelectorAll('.opt').forEach(o => { o.disabled = true; if (o.dataset.arg === k) o.classList.add('right'); else if (o.dataset.arg === v) o.classList.add('wrong'); }); if ($('.write button')) $('.write button').disabled = true;
-  $('.exam .q p').innerHTML = `${ok ? '答對了' : '可惜'}，${jp(YOKAI[k].kana)} 唸 <strong>${k}</strong>`; await wait(ok ? 800 : 1900); busy = false; if (S.run === run && screen === 'event exam') exam(x);
+  $('.exam .q p').innerHTML = `${ok ? '答對了' : '可惜'}，${jp(YOKAI[k].kana)} 唸 <strong>${k}</strong>`; if (x.kind === 'huge') $('.huge')?.classList.remove('huge'); await wait(x.kind === 'rush' ? ok ? 180 : 900 : x.kind === 'order' && ok ? 250 : ok ? 800 : 1900); busy = false; if (S.run === run && screen === 'event exam') exam(x);
 }
 function done() { const run = S.run; run.pending = null; run.prev = run.row; map(); }
 
@@ -316,7 +334,7 @@ async function skill(k) {
 function won() {
   const type = B.type, run = B.run, w = L.winBattle(S, B); if (run.mode === 'story') return stageEnd(true, run, w.got); B = null; busy = false; if (type === 'boss') return finish(true, w.got);
   S.run.prev = S.run.row; if (w.relic) S.run.pending = { from: 'elite', list: N.choices(S.run, rnd) }; save();
-  if (w.got.length) return sealed(w.got, () => { map(); toast(`得到 ${w.coins} 文`); }); map(); toast(`得到 ${w.coins} 文${w.coins > 10 ? '，答得漂亮' : ''}${w.healed ? `，清酒回復 ${w.healed} 點魂` : ''}`);
+  if (w.got.length) return sealed(w.got, () => { map(); toast([`得到 ${w.coins} 文`, ...w.notes].join('，')); }); map(); toast(`得到 ${w.coins} 文${w.coins > 10 ? '，答得漂亮' : ''}${w.healed ? `，清酒回復 ${w.healed} 點魂` : ''}${w.notes.map(t => '，' + t).join('')}`);
 }
 let sealNext;
 function sealed(list, next) {
@@ -382,9 +400,9 @@ const ACT = {
   event: a => {
     const [id, i, r] = a.split('.'), what = EVENTS[id][i][2], run = S.run, from = !r && N.pickFrom(run, what);
     if (what.startsWith('exam-')) { run.pending = { event: id, exam: N.makeExam(S, what.slice(5), rnd) }; save(); return exam(run.pending.exam); }
-    if (from) return choose({ sell: '要賣掉哪一樣？', bless: '要供奉哪一樣？', swap: '要換掉哪一樣？' }[what], from, 'event', a + '.', what === 'bless'); settle(N.act(S, run, what, rnd, r));
+    if (from) return choose({ sell: '要賣掉哪一樣？', bless: '要供奉哪一樣？', swap: '要換掉哪一樣？', burn: '要燒掉哪一樣？' }[what], from, 'event', a + '.', what === 'bless'); settle(N.act(S, run, what, rnd, r));
   },
-  reply: v => reply(v), lot: () => { const p = S.run.pending, r = !p.lot && N.lot(S.run, rnd); if (!r) return; p.lot = r[0]; p.list = p.list.filter(x => !S.run.relics.includes(x)); again(`${r[0]}：${r[1]}`); },
+  reply: v => reply(v), flip: i => flip(i), lot: () => { const p = S.run.pending, r = !p.lot && N.lot(S.run, rnd); if (!r) return; p.lot = r[0]; p.list = p.list.filter(x => !S.run.relics.includes(x)); again(`${r[0]}：${r[1]}`); },
   ema: () => { const weak = N.weakest(S); open(`<h2>要寫哪個假名？</h2><p>選不熟的最划算。弱點和走音排在前面。</p><div class="chips many">${weak.map(k => `<button data-act="wish" data-arg="${k}" class="${S.k[k].off || L.isWeak(S.k[k]) ? 'weakly' : ''}">${jp(YOKAI[k].kana)}</button>`).join('')}</div>${btn('close', '再想想')}`); },
   wish: k => { if (N.wish(S.run, k)) again(`繪馬寫上了「${YOKAI[k].kana}」`); }, offer: () => choose('要供奉哪一樣？', N.canUp(S.run), 'offerup', '', true), offerup: r => { if (N.offer(S.run, r)) again(`${RELICS[r].name}變強了`); },
   abandon: () => open(`<h2>放棄這一夜？</h2><p>熟練度和妖怪都會留下，只是要重新出發。</p><div class="row">${btn('abandonyes', '放棄')}${btn('close', '再想想', 'main')}</div>`), abandonyes: () => { S.run = null; save(); close(); home(); },
@@ -411,7 +429,7 @@ document.addEventListener('keydown', e => {
     if (B.q.type === 'spell' && /^[a-z]$/i.test(e.key)) return key(e.key.toLowerCase()); if (B.q.type === 'spell' && e.key === 'Backspace') return key('⌫'); if (B.q.type === 'spell' && e.key === 'Enter') { e.preventDefault(); return send(); }
     if (e.key === ' ' && B.q.type === 'listen') { e.preventDefault(); return say(B.q.k); }
   }
-  if (screen === 'event exam' && /^[1-4]$/.test(e.key)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
+  if (screen === 'event exam' && /^[1-8]$/.test(e.key)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && main && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); main.click(); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (B?.run.mode === 'adv') pause(); } else if (B && !busy) paint(); });

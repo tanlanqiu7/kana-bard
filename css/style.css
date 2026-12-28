@@ -176,3 +176,8 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 /* 暫停：任何視窗蓋住戰鬥時都看不到題目，不能停下來慢慢想 */
 .pause { position: absolute; right: 10px; bottom: 8px; z-index: 1; background: var(--gofun); border: 2px solid var(--sumi); } .pause:active { background: #fff7e2; } .battle .count { right: 62px; }
 #app.battle:has(~ #modal.on) .ask > * { visibility: hidden; } .paused { text-align: center; }
+
+.opts.five { grid-template-columns: repeat(5, 1fr); } .opts.cards8 { grid-template-columns: repeat(4, 1fr); } .cards8 .opt { min-height: 76px; } .cards8 .back { background: repeating-linear-gradient(45deg, #24325e 0 7px, #2d3d70 7px 14px); }
+.sutra { display: flex; gap: 5px; font-size: 32px; } .sutra > * { width: 44px; line-height: 52px; text-align: center; background: var(--gofun); border: 2px solid var(--sumi); } .sutra i { font-style: normal; background: var(--shu); color: #fbf1da; }
+.exam .q:has(.sutra) { flex-direction: column; gap: 14px; } .exam .timer { border: 2px solid var(--sumi); } .exam .timer i { transition: transform .1s linear; }
+.ofuda.huge { overflow: hidden; position: relative; } .ofuda.huge .jp { position: absolute; font-size: 160px; line-height: 1; } .huge.c0 .jp { left: -14px; top: -14px; } .huge.c1 .jp { right: -14px; top: -14px; } .huge.c2 .jp { left: -14px; bottom: -14px; } .huge.c3 .jp { right: -14px; bottom: -14px; }

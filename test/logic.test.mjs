@@ -29,9 +29,9 @@ function night(s, d, acc, sec, rnd, log = newLog()) {
     if (type === 'rest') { N.rest(run, run.hp < run.max - 3 && run.coins >= N.COST.feast ? 'feast' : run.hp < run.max - 1 ? 'tea' : 'tune'); continue; }
     if (type === 'shrine') { for (const r of N.choices(run, rnd, true)) N.buy(run, r); N.wish(run, N.weakest(s)[0]); if (N.canUp(run)[0]) N.offer(run, N.canUp(run)[0]); if (rnd() < .3) N.lot(run, rnd); continue; }
     if (type === 'event') {
-      const e = EVENTS[N.eventId(run, rnd)], ok = [e.a, e.b].filter(o => !N.blocked(run, o[2])); assert.ok(ok.length, e.title); const what = L.pick(ok, rnd)[2];
-      if (what.startsWith('exam-')) { const x = N.makeExam(s, what.slice(5), rnd); while (!x.over) { const { k, opts } = x.items[x.i]; if (opts) assert.ok(opts.includes(k)); N.reply(s, x, rnd() < acc ? k : 'x'); } assert.ok(N.reward(run, x, rnd)); }
-      else { const from = N.pickFrom(run, what); assert.ok(N.act(s, run, what, rnd, from && L.pick(from, rnd))); } assert.ok(run.hp > 0 && run.hp <= run.max && run.coins >= 0, what); continue;
+      const e = EVENTS[N.eventId(run, rnd, run.map[run.col][run.row].kind)], ok = [e.a, e.b].filter(o => !N.blocked(run, o[2], s)); assert.ok(ok.length, e.title); const what = L.pick(ok, rnd)[2];
+      if (what.startsWith('exam-')) { const x = N.makeExam(s, what.slice(5), rnd); while (x.kind === 'memory' && !x.over) { const i = x.cards.findIndex((c, i) => !x.up.length ? !x.done.includes(c.k) : i !== x.up[0] && (c.k === x.cards[x.up[0]].k) === (rnd() < acc) && !x.done.includes(c.k)); if (i >= 0 && N.flip(x, i) !== 'one') x.up = []; } while (!x.over) { const { k, opts } = x.items[x.i]; if (opts) assert.ok(opts.includes(k)); N.reply(s, x, rnd() < acc ? k : 'x'); } assert.ok(N.reward(run, x, rnd)); }
+      else { const from = N.pickFrom(run, what); assert.ok(N.act(s, run, what, rnd, from && L.pick(from, rnd))); } assert.ok(run.hp > 0 && run.hp <= run.max && run.coins >= 0 && run.atk >= 0, what); continue;
     }
     const b = L.startBattle(s, run, type, rnd, run.map[run.col][run.row].keys); assert.ok(run.coins >= 0); if (!fight(s, b, acc, sec, rnd, log)) { s.run = null; return false; }
     const w = L.winBattle(s, b); if (type === 'boss') { L.winRun(s); s.run = null; return true; } if (w.relic) N.take(run, N.choices(run, rnd)[0]);
