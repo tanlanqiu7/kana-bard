@@ -1,5 +1,5 @@
 // 遊戲規則（不碰畫面，方便測試）。rnd 一律由外面傳入。
-import { ROWS, KEYS, ALL, ALL_ROWS, YOKAI, MOVES, isKata, rom } from './data.js';
+import { ROWS, KEYS, ALL, ALL_ROWS, YOKAI, MOVES, WORDS, PARTS, beats, hira, rom, baseOf, isWord, isYoon, isKata, same } from './data.js';
 import { EVOLVE } from './evolve.js';
 import { SKILLS, BONUS, LOOKALIKE } from './skills.js';
 import { STORY } from './story.js';
@@ -28,6 +28,7 @@ export function migrate(old) {
   return s;
 }
 export const seenKeys = s => ALL.filter(k => s.k[k].seen);
+export const seenKana = s => seenKeys(s).filter(k => !isWord(k)); // 有單音的，連唸和怪談用
 export const caughtKeys = s => KEYS.filter(k => s.k[k].caught);
 // 太久沒練的假名會走音
 export function detune(s) { const t = clock.today(); for (const k of ALL) { const r = s.k[k]; if (r.seen && !r.off && t - r.day > GAP[r.lv]) r.off = 2; } }
@@ -43,12 +44,12 @@ function note(s, k, val, slow) {
 }
 // 進化：打贏片假名那一章的首領；特性要片假名練到「熟悉」才有。回傳片假名的熟練度，沒有就是 0
 export const evolved = (s, k) => !!s.k['x' + k]?.caught;
-export const evo = (s, k) => evolved(s, k) && s.k['x' + k].lv > 1 ? s.k['x' + k].lv : 0;
+export const evo = (s, k) => EVOLVE[k] && evolved(s, k) && s.k['x' + k].lv > 1 ? s.k['x' + k].lv : 0;
 export const power = r => r.lv < 2 ? 0 : Math.max(2, r.lv - (r.off ? 1 : 0));
 
 // ── 主線：一行一章，先分批認識，再小戰鬥，最後是章末首領 ──
 export function stages(row) {
-  const n = row.keys.length, cut = n > 3 ? Math.floor(n / 2) : n, learn = [row.keys.slice(0, cut), row.keys.slice(cut)].filter(a => a.length);
+  const n = row.keys.length, cut = n > 3 ? Math.floor(n / 2) : n, learn = row.by ? Array.from({ length: n / row.by }, (_, i) => row.keys.slice(i * row.by, (i + 1) * row.by)) : [row.keys.slice(0, cut), row.keys.slice(cut)].filter(a => a.length);
   return [...learn.map(keys => ({ type: 'learn', keys })), { type: 'drill' }, { type: 'boss' }];
 }
 export const cleared = (s, row) => s.ch[row.id] || 0;
@@ -59,6 +60,8 @@ export const kataLeft = (s, row) => row.keys.map(k => YOKAI[k].kata).filter(k =>
 export const nextChapter = s => ROWS.findIndex(r => !chapterDone(s, r));
 export const bossKey = row => STORY[row.id]?.boss ?? row.keys[row.keys.length - 1];
 
+// 章末首領：多半是這一行的妖怪，第 22 章是鵺
+export const bossOf = row => { const f = STORY[row.id]?.foe, key = bossKey(row); return f || { name: YOKAI[key].name, art: key === 'n' ? 'boss_n' : key, hp: key === 'n' ? 64 : 44, key }; };
 const newRun = (hp, mode) => ({ mode, hp, max: hp, atk: 0, relics: [], charge: {}, ok: 0, miss: 0, learned: [], caught: [], up: [], tuned: [], pending: null, slow: 0, combo: 0, coins: 0, plus: [], told: [], ema: null, next: {}, later: [], solo: false, child: 0, bean: 0, half: false, trial: 0, debt: 0, gourd: false });
 export const rl = (run, id) => run.relics.includes(id) ? run.plus.includes(id) ? 2 : 1 : 0; // 御守等級：0 沒有、1 有、2 供奉過
 export function startStage(s, ch, stage) { const run = newRun(6 + bonus(s.team).hp, 'story'); run.ch = ch; run.stage = stage; return run; }
@@ -105,7 +108,7 @@ export function bonus(team) {
 export const baseLimit = d => Math.max(3, Math.round((8 - .6 * (d - 1)) * 10) / 10);
 export function limitOf(s, b) {
   const { run, q } = b; if (run.mode !== 'adv' || b.sleep || q.free) return 0;
-  let t = baseLimit(run.d) + run.slow + bonus(s.team).time + rl(run, 'suna') - (rl(run, 'yoto') ? 1 : 0) + (q.type === 'spell' ? 1.5 : 0) - (b.hurry || 0) + (b.bank || 0);
+  let t = baseLimit(run.d) + run.slow + bonus(s.team).time + rl(run, 'suna') - (rl(run, 'yoto') ? 1 : 0) + (q.type === 'spell' ? 1.5 : q.word || q.type === 'join' ? 2 : 0) - (b.hurry || 0) + (b.bank || 0);
   if (q.seq) t *= 1 + .7 * (q.seq.length - 1);
   return Math.max(2.5, q.rush ? t * .6 : t);
 }
@@ -121,8 +124,8 @@ export function makeWaves(s, run, type, rnd, keys) {
   if (run.mode === 'story') {
     const row = ALL_ROWS[run.ch], st = stages(row)[run.stage];
     if (st.type === 'learn') return st.keys.map(key => foe(9, 0, null, { key }));
-    if (st.type === 'drill') return draw(s, row.keys, 3, rnd).map(key => foe(12, 0, null, { key }));
-    const key = bossKey(row), last = key === 'n'; return [foe(last ? 64 : 44, 4, last ? ['fog', 'chain', 'claw', 'drain'] : ['fog', 'chain', 'claw'], { key, boss: true, art: last ? 'boss_n' : key })];
+    if (st.type === 'drill') return (row.keys.length < 3 ? Array(3).fill(row.keys[0]) : draw(s, row.keys, 3, rnd)).map(key => foe(12, 0, null, { key }));
+    const f = bossOf(row), last = f.hp > 44; return [foe(f.hp, 4, last ? ['fog', 'chain', 'claw', 'drain'] : ['fog', 'chain', 'claw'], { key: f.key, name: f.name, boss: true, last, art: f.art })];
   }
   const d = run.d, pool = seenKeys(s);
   if (type === 'boss') return [foe(75 + d * 24, d > 8 ? 2 : 3, ['chain', 'claw', 'fog', ...(d > 1 ? ['rush', 'claw'] : []), ...(d > 2 ? ['drain'] : [])], { boss: true, art: 'boss' })];
@@ -148,13 +151,12 @@ const charge = (run, k, n) => { run.charge[k] = Math.max(0, Math.min(fullOf(k), 
 // 見到新的假名：標記為學過
 export function learn(s, run, k) { const r = s.k[k]; if (r.seen) return; r.seen = 1; r.lv = 1; r.day = clock.today(); run.learned.push(k); }
 
-const SAME = { o: 'wo', wo: 'o', xo: 'xwo', xwo: 'xo' }, TWIN = ['xhe', 'xri']; // ヘ、リ 和平假名長得一樣，不考配對
+const TWIN = ['xhe', 'xri']; // ヘ、リ 和平假名長得一樣，不考配對
 const sameScript = (a, b) => isKata(a) === isKata(b);
-// // を 和 お 唸起來一樣，聽音題不能放在一起
 export function makeOptions(s, k, rnd, { type = 'read', known = false } = {}) {
-  const rowOf = ALL_ROWS.find(r => r.id === YOKAI[k].row).keys, all = ALL.filter(x => x !== k && sameScript(x, k) && !(type === 'listen' && SAME[k] === x)), seen = all.filter(x => s.k[x].seen);
+  const rowOf = ALL_ROWS.find(r => r.id === YOKAI[k].row).keys, all = ALL.filter(x => x !== k && sameScript(x, k) && !isWord(x) && !same(k, x, type === 'listen') && (s.k[x].seen || !YOKAI[x].base || YOKAI[x].row === YOKAI[k].row)), seen = all.filter(x => s.k[x].seen);
   const score = x => (s.k[x].seen ? 4 : 0) + (LOOKALIKE[k]?.has(x) ? s.k[k].lv > 1 ? 4 : 2 : 0) + (s.k[k].mix.includes(x) ? 5 : 0) + (rowOf.includes(x) ? 1.5 : 0) + rnd() * 3;
-  return shuffle([k, ...(known && seen.length >= 3 ? seen : all).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1])], rnd);
+  return shuffle([k, ...(known && seen.length >= 3 ? seen : all).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).filter(([, x], i, a) => !a.slice(0, i).some(([, t]) => rom(t) === rom(x))).slice(0, 3).map(x => x[1])], rnd);
 }
 
 function pickKey(s, b, rnd) {
@@ -171,10 +173,22 @@ function pickKey(s, b, rnd) {
   const mine = ALL_ROWS[b.run.ch].keys, row = from.filter(k => mine.includes(k)), old = from.filter(k => !row.includes(k) && sameScript(k, mine[0]));
   return weighted(row.length && (!old.length || rnd() < (e.boss ? .55 : .8)) ? row : old, w, rnd);
 }
+// 單字題：打拍子數有幾拍，或聽聲音分辨長短。只用全部學過的假名
+export const wordsFor = (s, k) => WORDS.filter(x => x.k === k && PARTS[x.w].every(p => p === k || s.k[p].seen));
+export function wordQuestion(s, k, type, rnd, last) {
+  const can = wordsFor(s, k), left = can.filter(x => x.w !== last), word = pick(left.length ? left : can, rnd), n = beats(word.w).length;
+  if (type === 'beat') { const from = Math.max(1, n - Math.floor(rnd() * 4)); return { type, word, right: String(n), options: [0, 1, 2, 3].map(i => String(from + i)) }; }
+  return { type, word, right: word.w, options: shuffle([word.w, ...word.x], rnd) };
+}
+// 拼合體：先選大的字，再選小的 ゃゅょ
+const HEADS = KEYS.filter(k => KEYS.some(y => YOKAI[y].head === k));
+export const joined = (head, ride) => KEYS.find(k => YOKAI[k].head === head && YOKAI[k].ride === ride);
+const headsFor = (s, k, rnd) => { const h = YOKAI[k].head, near = HEADS.filter(x => x !== h && !same(x, h)).map(x => [(LOOKALIKE[h]?.has(x) ? 3 : 0) + (s.k[joined(x, 'ya')].seen ? 2 : 0) + rnd() * 3, x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]); return shuffle([h, ...near], rnd); };
 function typeOf(s, b, k, rnd) {
+  if (isWord(k)) return rnd() < .5 ? 'beat' : 'pair'; if (isYoon(k) && s.k[k].streak >= 1 && rnd() < .35) return 'join';
   const r = s.k[k], lv = Math.max(1, r.lv - (r.off ? 1 : 0)), x = rnd();
-  if (isKata(k)) { // 片假名多一種題型：和平假名配對。pair 看平假名選片假名，pair2 反過來
-    const two = TWIN.includes(k) ? 'read' : rnd() < .5 ? 'pair' : 'pair2';
+  if (isKata(k)) { // 片假名多一種題型：和平假名配對。kpair 看平假名選片假名，kpair2 反過來
+    const two = TWIN.includes(k) ? 'read' : rnd() < .5 ? 'kpair' : 'kpair2';
     if (b.run.mode === 'story') return r.streak < 1 ? x < .35 ? two : 'read' : x < .35 ? 'listen' : x < .75 ? two : 'read';
     return lv >= 3 ? x < .6 ? 'spell' : x < .85 ? 'listen' : two : lv === 2 ? x < .4 ? 'listen' : x < .7 ? two : 'read' : x < .4 ? two : 'read';
   }
@@ -183,22 +197,32 @@ function typeOf(s, b, k, rnd) {
 }
 export function nextQuestion(s, b, rnd) {
   const redo = b.redo, easy = b.retry.filter(r => r.easy).map(r => r.k), peeked = !redo && b.next.length > 0, k = pickKey(s, b, rnd), q = makeQuestion(s, b, k, rnd); if (peeked) { q.plus = b.peek; } if (redo) { q.plus = redo.d; b.redo = null; } if (!b.next.length) b.reroll = 0;
-  if (b.chain && seenKeys(s).length > b.chain) { // 連唸：一次好幾個，中途錯就停
-    q.type = 'read'; q.at = 0; q.seq = [k, ...draw(s, seenKeys(s).filter(x => x !== k), b.chain - 1, rnd)]; q.song = b.song; q.lull = b.song ? b.lull : 0; b.chain = 0; b.song = undefined;
+  if (b.chain && !isWord(k) && seenKana(s).length > b.chain) { // 連唸：一次好幾個，中途錯就停
+    q.type = 'read'; q.at = 0; q.seq = [k, ...draw(s, seenKana(s).filter(x => x !== k), b.chain - 1, rnd)]; q.heads = undefined; q.song = b.song; q.lull = b.song ? b.lull : 0; b.chain = 0; b.song = undefined;
   }
   q.rush = b.rush && rl(b.run, 'chochin') < 2; b.rush = false; if (b.shoes) { b.shoes--; q.free = true; q.plus += 5; } if (b.free) { b.free--; q.free = true; }
-  if (b.fog) { b.fog--; if (!rl(b.run, 'chochin')) { q.fog = true; if (q.type === 'listen') q.type = 'read'; } }
+  if (b.fog && !q.word && q.type !== 'join') { b.fog--; if (!rl(b.run, 'chochin')) { q.fog = true; if (q.type === 'listen') q.type = 'read'; } }
   if ((peeked || b.hint) && q.type === 'listen') q.type = 'read'; // 看過答案的字就不考聽音
-  q.options = q.type === 'spell' ? null : makeOptions(s, k, rnd, { type: q.type, known: b.run.mode === 'adv' }); if (easy.includes(k) && !b.retry.some(r => r.k === k && r.easy)) ease(q, rnd); smoke(b, q, rnd); return q;
+  setOptions(s, b, q, rnd); if (easy.includes(k) && !b.retry.some(r => r.k === k && r.easy)) ease(q, rnd); smoke(b, q, rnd); return q;
 }
-function makeQuestion(s, b, k, rnd) { let type = typeOf(s, b, k, rnd); if (type === 'listen' && !s.voice) type = 'find'; b.last = k; return b.q = { k, type, cut: [], fog: false, rush: false, plus: 0 }; }
+function setOptions(s, b, q, rnd) { if (!q.word) q.options = q.type === 'spell' || q.type === 'join' ? null : makeOptions(s, q.k, rnd, { type: q.type, known: b.run.mode === 'adv' }); }
+function makeQuestion(s, b, k, rnd) {
+  let type = typeOf(s, b, k, rnd); if (type === 'listen' && !s.voice) type = 'find'; b.last = k; const q = b.q = { k, type, cut: [], fog: false, rush: false, plus: 0 };
+  if (isWord(k)) { Object.assign(q, wordQuestion(s, k, type, rnd, b.word)); b.word = q.word.w; } else if (type === 'join') q.heads = headsFor(s, k, rnd);
+  if ((q.word || q.heads) && !s.voice) q.quiet = true; return q; // 沒有聲音時改看字
+}
 // 刪掉一個錯的選項，要拼的題目給第一個字母
-function ease(q, rnd) { if (q.options) { const c = q.options.filter(x => x !== q.k && !q.cut.includes(x)); if (c.length < 2) return false; q.cut = [...q.cut, pick(c, rnd)]; } else if (rom(q.k).length > 1 && !q.lead) q.lead = rom(q.k)[0]; else return false; return true; }
+function ease(q, rnd) {
+  const from = q.options || q.heads, keep = q.options ? q.right || q.k : YOKAI[q.k].head;
+  if (from) { const c = from.filter(x => x !== keep && !q.cut.includes(x)); if (c.length < 2) return false; q.cut = [...q.cut, pick(c, rnd)]; } else if (rom(q.k).length > 1 && !q.lead) q.lead = rom(q.k)[0]; else return false;
+  return true;
+}
 function smoke(b, q, rnd) { if (!b.smoke || q.cut.length || q.lead || !ease(q, rnd)) return; q.plus += b.haze || 0; b.smoke--; }
 
 // 拼字：平文式和訓令式都算對，を 打 o 也算
-const ALT = { shi: ['si'], chi: ['ti'], tsu: ['tu'], fu: ['hu'], wo: ['o'], n: ['nn'] };
-export const spellOk = (key, t, k = rom(key)) => t === k || !!ALT[k]?.includes(t);
+const ALT = { shi: ['si'], chi: ['ti'], tsu: ['tu'], fu: ['hu'], wo: ['o'], n: ['nn'], ji: ['zi'], di: ['ji', 'zi'], du: ['zu'] };
+for (const [c, ...alt] of [['sh', 'sy'], ['j', 'jy', 'zy'], ['ch', 'ty', 'cy']]) for (const v of 'auo') ALT[c + v] = alt.map(a => a + v);
+export const spellOk = (k, t) => (k = hira(k), t === k || !!ALT[k]?.includes(t));
 
 export const heal = (run, n) => { if (rl(run, 'mekura') === 1) n = Math.ceil(n / 2); const h = Math.min(run.max, run.hp + n) - run.hp; run.hp += h; return h; };
 function strike(b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
@@ -220,7 +244,7 @@ function move(s, b, ev) {
   if (e.sand) { strike(b, e.sand, ev, 'skill'); e.sand = 0; if (e.daze) e.cd += 2; return ev.push({ t: 'say', text: '打中自己' }); }
   if (b.umbrella && ['fog', 'rush', 'drain'].includes(m)) { strike(b, b.umbrella, ev, 'skill'); return ev.push({ t: 'say', text: '傘擋下了' }); }
   if (m === 'claw' && b.parasol) { b.parasol = 0; return ev.push({ t: 'say', text: '傘擋下了' }); }
-  if (m === 'claw') hurt(b, ev, 'cd'); else if (m === 'fog') b.fog = 2; else if (m === 'chain') { const n = (b.run.d > 3 || e.key === 'n' ? 3 : 2) - (e.short ? 1 : 0); if (n > 1) b.chain ||= n; else ev.push({ t: 'say', text: '拉住了' }); } else if (m === 'rush') { if (b.run.mode === 'adv') b.rush = true; } else for (const k of s.team) charge(b.run, k, -2);
+  if (m === 'claw') hurt(b, ev, 'cd'); else if (m === 'fog') b.fog = 2; else if (m === 'chain') { const n = (b.run.d > 3 || e.last ? 3 : 2) - (e.short ? 1 : 0); if (n > 1) b.chain ||= n; else ev.push({ t: 'say', text: '拉住了' }); } else if (m === 'rush') { if (b.run.mode === 'adv') b.rush = true; } else for (const k of s.team) charge(b.run, k, -2);
 }
 // 每題結束後結算持續傷害
 function linger(b, ev, dealt, ok) {
@@ -240,15 +264,15 @@ function grade(s, b, k, val, used, ev) {
   run.ok++; if (b.hint?.wise) r.weak = Math.max(0, r.weak - 1);
   if (r.off) { if (--r.off) return; run.tuned.push(k); ev.push({ t: 'tuned', k }); }
   r.day = clock.today(); if (run.mode !== 'adv' || r.lv > 3) return;
-  if (r.lv < 3 || b.q.type === 'spell' && used <= FAST) r.xp = Math.min(NEED[r.lv], r.xp + 1);
+  if (r.lv < 3 || (b.q.type === 'spell' || b.q.word) && used <= FAST) r.xp = Math.min(NEED[r.lv], r.xp + 1);
   if (r.xp >= NEED[r.lv] && !run.up.includes(k)) { r.lv++; r.xp = 0; run.up.push(k); ev.push({ t: 'up', k, lv: r.lv }); }
 }
 
 // 回答一題，val 是 null 代表時間到。回傳要播放的事件；連唸還沒唸完時 partial 為真，可以再答一次時 again 為真
 export function answer(s, b, val, rnd, used = 0) {
-  const run = b.run, q = b.q, { k } = q, ev = [], ok = val === k, special = isWeak(s.k[k]) || s.k[k].off;
+  const run = b.run, q = b.q, { k } = q, ev = []; if (q.right && val === q.right) val = k; const ok = val === k, special = isWeak(s.k[k]) || s.k[k].off;
   if (!q.graded) grade(s, b, k, val, used, ev); // 再答一次的題目只記第一次的對錯
-  if (!ok && val !== null && b.again && !q.graded) { q.graded = true; if (q.options) q.cut = [...q.cut, val]; if (b.palm) ease(q, rnd); ev.push({ t: 'say', text: '再答一次' }); return { ok, ev, again: true }; }
+  if (!ok && val !== null && b.again && !q.graded) { q.graded = true; if (q.options) q.cut = [...q.cut, val]; else if (q.heads && YOKAI[val] && YOKAI[val].head !== YOKAI[k].head) q.cut = [...q.cut, YOKAI[val].head]; if (b.palm) ease(q, rnd); ev.push({ t: 'say', text: '再答一次' }); return { ok, ev, again: true }; }
   const fresh = ok && !b.sung.includes(k); if (fresh) b.sung.push(k);
   if (ok && run.ema?.k === k) { if (run.ema.got < 10) { run.ema.got++; run.coins++; } }
   if (ok && q.seq && q.at < q.seq.length - 1) { q.at++; q.graded = false; q.k = b.last = q.seq[q.at]; q.cut = []; q.options = makeOptions(s, q.k, rnd, { known: run.mode === 'adv' }); return { ok, ev, partial: true }; }
@@ -287,30 +311,30 @@ export function outcome(b) {
 export function nextWave(b) { const { feet } = enemy(b); b.i++; if (feet?.on) enemy(b).feet = feet; b.fog = 0; b.rush = false; if (!b.song) b.chain = 0; }
 
 export const fullOf = k => SKILLS[k].cost || SKILL_COST; // 要答對幾題才能用
-export const costOf = (b, k) => Math.max(1, fullOf(k) - (b.bell3 && k !== 'ri' ? 1 : 0) - (rl(b.run, 'kehai') ? 1 : 0));
+export const costOf = (b, k) => Math.max(1, fullOf(k) - (b.bell3 && baseOf(k) !== 'ri' ? 1 : 0) - (rl(b.run, 'kehai') ? 1 : 0));
 export const canSkill = (s, b, k) => power(s.k[k]) > 0 && (b.run.charge[k] || 0) >= costOf(b, k) && enemy(b).hp > 0 && !!b.q && !SKILLS[k].idle?.(b, enemy(b));
 export function useSkill(s, b, k, rnd, as) { // as：狸進化後，由你挑要變成誰
   if (!canSkill(s, b, k)) return null;
-  const ev = [], echo = k !== 'ko' && b.echo; b.run.charge[k] = 0; cast(s, b, k, power(s.k[k]), rnd, ev, as);
-  if (b.chime && k !== 'ri' && enemy(b).hp > 0) strike(b, b.chime, ev, 'skill');
+  const ev = [], echo = baseOf(k) !== 'ko' && b.echo; b.run.charge[k] = 0; cast(s, b, k, power(s.k[k]), rnd, ev, as);
+  if (b.chime && baseOf(k) !== 'ri' && enemy(b).hp > 0) strike(b, b.chime, ev, 'skill');
   if (echo) { b.echo = 0; if (enemy(b).hp > 0) cast(s, b, k, echo, rnd, ev, as); if (b.reply) charge(b.run, k, 2); }
   return { ev, ...outcome(b) };
 }
 // 狸可以變成誰
-export const disguises = (s, b) => caughtKeys(s).filter(t => !['ta', 'ko'].includes(t) && !SKILLS[t].idle?.(b, enemy(b)));
+export const disguises = (s, b) => caughtKeys(s).filter(t => !YOKAI[t].base && !['ta', 'ko'].includes(t) && !SKILLS[t].idle?.(b, enemy(b)));
 function cast(s, b, k, tier, rnd, ev, as) {
-  const run = b.run, up = evo(s, k), x = { b, run, ev, tier, evo: up, ev2: EVOLVE[k].v?.[up - 2] || 0, e: enemy(b), uses: b.uses[k] || 0,
+  const run = b.run, up = evo(s, k), x = { b, run, ev, tier, evo: up, ev2: EVOLVE[k]?.v?.[up - 2] || 0, e: enemy(b), uses: b.uses[k] || 0,
     hit: n => strike(b, n * (rl(run, 'mekura') ? 2 : 1), ev, 'skill'), heal: n => heal(run, n), charge: (t, n) => charge(run, t, n), mates: () => s.team.filter(t => t !== k && power(s.k[t])),
     smoke: () => { smoke(b, b.q, rnd); ev.push({ t: 'ask' }); }, clear: () => { b.fog = 0; b.rush = b.q.fog = false; ev.push({ t: 'ask' }); },
     // 換成最熟的字；被抹掉的字排進重考
-    swap: (n, easy) => { const old = b.q.k, c = shuffle(seenKeys(s).filter(t => t !== old), rnd).sort((p, q) => s.k[q].lv * 9 + Math.min(8, s.k[q].streak) - s.k[p].lv * 9 - Math.min(8, s.k[p].streak)).slice(0, 4); if (!c.length) return strike(b, n, ev, 'skill');
-      b.retry.push({ k: old, wait: 2, easy }); const free = b.q.free, q = makeQuestion(s, b, pick(c, rnd), rnd); q.plus = n; q.free = free; q.options = q.type === 'spell' ? null : makeOptions(s, q.k, rnd, { type: q.type, known: run.mode === 'adv' }); ev.push({ t: 'fresh' }); },
-    peek: (n, d) => { b.next = draw(s, seenKeys(s).filter(t => t !== b.q.k), n, rnd); b.peek = d; ev.push({ t: 'ask' }); if (!b.next.length) strike(b, 5, ev, 'skill'); },
+    swap: (n, easy) => { const old = b.q.k, c = shuffle(seenKana(s).filter(t => t !== old), rnd).sort((p, q) => s.k[q].lv * 9 + Math.min(8, s.k[q].streak) - s.k[p].lv * 9 - Math.min(8, s.k[p].streak)).slice(0, 4); if (!c.length) return strike(b, n, ev, 'skill');
+      b.retry.push({ k: old, wait: 2, easy }); const free = b.q.free, q = makeQuestion(s, b, pick(c, rnd), rnd); q.plus = n; q.free = free; setOptions(s, b, q, rnd); ev.push({ t: 'fresh' }); },
+    peek: (n, d) => { b.next = draw(s, seenKana(s).filter(t => t !== b.q.k), n, rnd); b.peek = d; ev.push({ t: 'ask' }); if (!b.next.length) strike(b, 5, ev, 'skill'); },
     mimic: () => { const can = disguises(s, b), t = can.includes(as) ? as : pick(can, rnd); cast(s, b, t, tier, rnd, ev); } };
   ev.push({ t: 'skill', k }); const hp = x.e.hp; SKILLS[k].cast(x, ...SKILLS[k].v[tier - 2]); if (k === 'ra' && up) b.bolt = Math.ceil((hp - x.e.hp) / 2); b.uses[k] = (b.uses[k] || 0) + 1; b.clap = [0, 4, 7][rl(run, 'hyoshigi')];
 }
 // 偷看到的題目換掉一題（ろくろ首 進化後）
-export function reroll(s, b, i, rnd) { if (!b.reroll || !b.next[i]) return false; const k = draw(s, seenKeys(s).filter(t => !b.next.includes(t) && t !== b.q.k), 1, rnd)[0]; if (!k) return false; b.next[i] = k; b.reroll = 0; return true; }
+export function reroll(s, b, i, rnd) { if (!b.reroll || !b.next[i]) return false; const k = draw(s, seenKana(s).filter(t => !b.next.includes(t) && t !== b.q.k), 1, rnd)[0]; if (!k) return false; b.next[i] = k; b.reroll = 0; return true; }
 // 戰鬥畫面左下角的狀態
 export function status(b) {
   const e = enemy(b), sum = e.fox?.reduce((a, n) => a + n, 0);
@@ -322,7 +346,7 @@ export function status(b) {
 export function winBattle(s, b) {
   const run = b.run, got = [], all = run.mode === 'story' && enemy(b).boss ? ALL_ROWS[run.ch].keys : [];
   for (const k of all) if (isKata(k) && !s.k[k].caught) { s.k[k].caught = 1; got.push(k); } // 片假名的首領：整行進化
-  for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && (r.ok >= CATCH_AT || all.includes(k))) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX) s.team.push(k); } }
+  for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && (r.ok >= CATCH_AT || all.includes(k))) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX && !s.team.some(t => baseOf(t) === baseOf(k))) s.team.push(k); } }
   const healed = rl(run, 'sake') ? heal(run, rl(run, 'sake')) : 0;
   const notes = [], coins = gain(run, earn(b)); run.bean = 0; run.keep = b.keep?.on ? b.keep : null;
   if (b.hurry && run.trial && !--run.trial) { run.atk += 2; notes.push('修行完成，攻擊 +2'); }

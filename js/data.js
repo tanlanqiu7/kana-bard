@@ -1,11 +1,13 @@
 // 遊戲內容。加新的一行：ROWS 補順序、YOKAI 補資料；技能在 skills.js，劇情在 story.js。章節、冒險和存檔碼會自動跟上。
 import { MORE_ROWS, MORE_YOKAI } from './yokai-more.js';
 import { KATA } from './kata.js';
+import { ROWS2, WORDS, forms } from './part2.js';
 
 export const ROWS = [
   { id: 'a', name: 'あ行', keys: ['a', 'i', 'u', 'e', 'o'] },
   { id: 'k', name: 'か行', keys: ['ka', 'ki', 'ku', 'ke', 'ko'] },
   ...MORE_ROWS,
+  ...ROWS2,
 ];
 export const KEYS = ROWS.flatMap(r => r.keys);
 
@@ -32,14 +34,35 @@ export const YOKAI = {
     memo: '上下兩筆，像樹幹上木靈的眉毛和嘴巴。', desc: '住在老樹裡。山裡的回音，據說就是木靈在回話，所以日文的回音也叫 こだま。' },
   ...MORE_YOKAI,
 };
+Object.assign(YOKAI, forms(YOKAI));
 
 // ── 片假名 ── 鍵是平假名的鍵加上 x；妖怪是同一隻進化後的樣子，kata 指回平假名
 const toKata = t => t.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96));
 export const KATA_ROWS = ROWS.map(r => ({ id: 'x' + r.id, name: toKata(r.name), kata: r.id, keys: r.keys.filter(k => KATA[k]).map(k => 'x' + k) })).filter(r => r.keys.length);
-for (const r of KATA_ROWS) for (const key of r.keys) { const k = key.slice(1), y = YOKAI[k], [kana, memo, word, mean] = KATA[k]; YOKAI[key] = { ...y, kana, memo, word, mean, row: r.id, yomi: toKata(y.yomi), kata: k }; }
+for (const r of KATA_ROWS) for (const key of r.keys) { const k = key.slice(1), y = YOKAI[k], [kana, memo, word, mean] = KATA[k]; YOKAI[key] = { ...y, kana, memo, eg: word, mean, row: r.id, yomi: toKata(y.yomi), kata: k }; }
 export const KATA_KEYS = KATA_ROWS.flatMap(r => r.keys), ALL = [...KEYS, ...KATA_KEYS], ALL_ROWS = [...ROWS, ...KATA_ROWS];
 export const isKata = k => !!YOKAI[k]?.kata;
-export const rom = k => YOKAI[k]?.kata || k, sound = k => YOKAI[k]?.kata || k; // 顯示與比對用的拼音、音檔名
+
+// ── 查詢 ──
+export const hira = k => YOKAI[k]?.kata || k;            // 片假名的鍵 → 平假名的鍵
+export const rom = k => YOKAI[k]?.ro || hira(k);        // 畫面上的拼音（ぢ di → ji）
+export const baseOf = k => YOKAI[k].base || k;          // 變相妖怪的本尊
+export const isWord = k => !!YOKAI[k]?.word;            // 促音、長音：沒有單音，用單字學
+export const isYoon = k => !!YOKAI[k]?.ride;
+export const sound = k => isWord(k) ? 'w_' + romaji(YOKAI[k].ex) : hira(k); // assets/voice 裡的檔名
+const SAME = [['di', 'ji'], ['du', 'zu']];              // 唸起來、拼起來都一樣，不能同時當選項
+export const same = (a, b, ear = true) => (a = hira(a), b = hira(b), SAME.some(g => g.includes(a) && g.includes(b)) || (ear && ['o', 'wo'].includes(a) && ['o', 'wo'].includes(b)));
+
+// 把一個詞拆成拍：きゃ 算一拍，っ 和 ん 也各算一拍
+export const beats = w => w.match(/.[ゃゅょ]?/g);
+const KANA = Object.fromEntries(ALL.filter(k => !isWord(k) || k === 'xbar').map(k => [YOKAI[k].kana, k]));
+const LONGS = { aa: 'la', ii: 'li', uu: 'lu', ei: 'le', ee: 'le', ou: 'lo', oo: 'lo' };
+// 這個詞用到哪些假名，全都學過才會拿來考
+export const parts = w => { const out = new Set(); let v = ''; for (const b of beats(w)) { if (b === 'っ') { out.add('lq'); v = ''; continue; } const k = KANA[b], r = rom(k); out.add(k); if (/^[aiueo]$/.test(k) && LONGS[v + k]) out.add(LONGS[v + k]); v = r.at(-1); } return [...out]; };
+// 整個詞的拼音：促音是下一個子音重複
+export const romaji = w => { let out = '', q = false; for (const b of beats(w)) { if (b === 'っ') { q = true; continue; } if (b === 'ー') { out += out.at(-1); continue; } const r = rom(KANA[b]); out += (q ? r.startsWith('ch') ? 't' : r[0] : '') + r; q = false; } return out; };
+export const PARTS = Object.fromEntries(WORDS.map(x => [x.w, parts(x.w)]));
+export { WORDS };
 
 // 御守：text 的第二句是供奉（升級）後的效果
 export const RARE = ['普通', '稀有', '詛咒'];
