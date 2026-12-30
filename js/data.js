@@ -1,5 +1,6 @@
 // 遊戲內容。加新的一行：ROWS 補順序、YOKAI 補資料；技能在 skills.js，劇情在 story.js。章節、冒險和存檔碼會自動跟上。
 import { MORE_ROWS, MORE_YOKAI } from './yokai-more.js';
+import { KATA } from './kata.js';
 
 export const ROWS = [
   { id: 'a', name: 'あ行', keys: ['a', 'i', 'u', 'e', 'o'] },
@@ -31,6 +32,14 @@ export const YOKAI = {
     memo: '上下兩筆，像樹幹上木靈的眉毛和嘴巴。', desc: '住在老樹裡。山裡的回音，據說就是木靈在回話，所以日文的回音也叫 こだま。' },
   ...MORE_YOKAI,
 };
+
+// ── 片假名 ── 鍵是平假名的鍵加上 x；妖怪是同一隻進化後的樣子，kata 指回平假名
+const toKata = t => t.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 96));
+export const KATA_ROWS = ROWS.map(r => ({ id: 'x' + r.id, name: toKata(r.name), kata: r.id, keys: r.keys.filter(k => KATA[k]).map(k => 'x' + k) })).filter(r => r.keys.length);
+for (const r of KATA_ROWS) for (const key of r.keys) { const k = key.slice(1), y = YOKAI[k], [kana, memo, word, mean] = KATA[k]; YOKAI[key] = { ...y, kana, memo, word, mean, row: r.id, yomi: toKata(y.yomi), kata: k }; }
+export const KATA_KEYS = KATA_ROWS.flatMap(r => r.keys), ALL = [...KEYS, ...KATA_KEYS], ALL_ROWS = [...ROWS, ...KATA_ROWS];
+export const isKata = k => !!YOKAI[k]?.kata;
+export const rom = k => YOKAI[k]?.kata || k, sound = k => YOKAI[k]?.kata || k; // 顯示與比對用的拼音、音檔名
 
 // 御守：text 的第二句是供奉（升級）後的效果
 export const RARE = ['普通', '稀有', '詛咒'];
