@@ -1,10 +1,11 @@
 // 發音都是內建音檔（Fukujinzuke 的真人錄音，見 README）；三味線聲用程式合成。音檔用到才載。
-import { YOKAI } from './data.js';
+import { YOKAI, baseOf, sound, isWord, romaji } from './data.js';
 let ctx, bus, voiceNode; const buf = {}, raw = {};
 export const audio = { voice: true, sfx: true };
 
 const fetchVoice = n => raw[n] ||= fetch(`assets/voice/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => { delete raw[n]; return null; });
-export const preload = keys => keys.forEach(fetchVoice);
+export const preload = keys => keys.forEach(k => fetchVoice(sound(k)));
+export const wordFile = w => 'w_' + romaji(w);
 const voice = n => ctx && (buf[n] ||= fetchVoice(n).then(a => a && new Promise((ok, no) => { const p = ctx.decodeAudioData(a.slice(0), ok, no); p?.catch?.(() => {}); })).catch(() => null).then(b => { if (!b) delete buf[n]; return b; }));
 
 // iPhone 等瀏覽器要先有觸碰才准出聲：每次觸碰都確認聲音是醒著的
@@ -21,11 +22,17 @@ export function unlock() {
 function speak(text) { return new Promise(r => { try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .8; u.onend = u.onerror = r; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { r(); } }); }
 
 let turn = 0;
+// k 是假名的鍵；name 為真唸妖怪名字（合體的先唸本尊再唸騎的那隻）。sayWord 唸整個詞
 export async function say(k, name = false) {
+  if (name && YOKAI[k].ride) { const p = say(baseOf(k), true), t = turn; await p; return t === turn ? say(YOKAI[k].ride, true) : undefined; }
+  if (!name && isWord(k)) return sayWord(YOKAI[k].ex); return play(name ? 'n_' + baseOf(k) : sound(k), name ? YOKAI[k].yomi : YOKAI[k].kana);
+}
+export const sayWord = w => play(wordFile(w), w);
+async function play(id, text) {
   if (!audio.voice) return;
-  const id = name ? 'n_' + k : k, me = ++turn, b = await voice(id);
+  const me = ++turn, b = await voice(id);
   if (me !== turn) return;
-  if (!b) return speak(name ? YOKAI[k].yomi : YOKAI[k].kana);
+  if (!b) return speak(text);
   try { voiceNode?.stop(); } catch { /* 已停止 */ }
   const s = voiceNode = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1.25; s.buffer = b; s.connect(g).connect(bus); s.start();
   return new Promise(r => { s.onended = r; setTimeout(r, b.duration * 1000 + 200); });

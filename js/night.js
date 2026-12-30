@@ -1,7 +1,7 @@
 // 冒險路上的神社、茶屋與怪談。rnd 一律由外面傳入。
-import { ROWS, KEYS, YOKAI, RELICS, EVENTS } from './data.js';
+import { ROWS, KEYS, YOKAI, RELICS, EVENTS, isYoon, same } from './data.js';
 import { LOOKALIKE } from './skills.js';
-import { shuffle, pick, rl, heal, gain, mark, draw, makeOptions, seenKeys, offKeys, reachable, soon, clock, spellOk, power, fullOf } from './logic.js';
+import { shuffle, pick, rl, heal, gain, mark, draw, makeOptions, seenKeys, seenKana, offKeys, reachable, soon, clock, spellOk, power, fullOf } from './logic.js';
 
 // ── 神社 ──
 export const COST = { relic: [15, 25, 10], lot: 6, ema: 8, offer: 12, feast: 10 };
@@ -106,18 +106,18 @@ export function act(s, run, what, rnd, id) {
 
 // ── 會考假名的怪談 ──
 const PLAIN = ['he', 'ko', 'i', 'ri', 'ni', 'u', 'n']; // 左右翻過來差別太小，不拿來考
-const like = (s, k) => seenKeys(s).filter(x => x !== k && (s.k[k].mix.includes(x) || LOOKALIKE[k]?.has(x)) && !(k === 'o' && x === 'wo') && !(k === 'wo' && x === 'o'));
+const like = (s, k) => seenKana(s).filter(x => x !== k && (s.k[k].mix.includes(x) || LOOKALIKE[k]?.has(x)) && !same(k, x));
 export function makeExam(s, kind, rnd) {
-  const all = seenKeys(s), start = { kind, i: 0, right: 0, over: false }, names = o => shuffle(o, rnd);
-  if (kind === 'memory') { const ks = draw(s, all.filter(k => k !== 'wo'), 4, rnd); return { ...start, items: ks.map(k => ({ k })), cards: names(ks.flatMap(k => [{ k, kana: true }, { k }])), up: [], done: [], wrong: 0 }; }
-  if (kind === 'order') { const ks = draw(s, all, 5, rnd); return { ...start, items: KEYS.filter(k => ks.includes(k)).map(k => ({ k })), board: names(ks) }; }
-  if (kind === 'gap') { const rows = ROWS.map(r => r.keys.filter(k => s.k[k].seen)).filter(r => r.length > 2), used = []; return { ...start, items: [0, 1, 2].map(() => { const row = pick(rows, rnd), k = pick(row.filter(x => !used.includes(x)).length ? row.filter(x => !used.includes(x)) : row, rnd); used.push(k); return { k, row, opts: names([k, ...names(KEYS.filter(x => !row.includes(x))).slice(0, 3)]) }; }) }; }
-  if (kind === 'pair') { const can = all.filter(k => like(s, k).length); return { ...start, items: Array.from({ length: 5 }, () => { const k = can.length ? draw(s, can, 1, rnd)[0] : pick(all, rnd), o = like(s, k), mix = o.filter(x => s.k[k].mix.includes(x)); return { k, opts: names([k, pick(mix.length ? mix : o.length ? o : all.filter(x => x !== k && !(x + k === 'owo' || x + k === 'woo')), rnd)]) }; }) }; }
+  const all = seenKana(s), start = { kind, i: 0, right: 0, over: false }, names = o => shuffle(o, rnd);
+  if (kind === 'memory') { const ks = draw(s, all.filter(k => !['wo', 'di', 'du'].includes(k)), 4, rnd); return { ...start, items: ks.map(k => ({ k })), cards: names(ks.flatMap(k => [{ k, kana: true }, { k }])), up: [], done: [], wrong: 0 }; }
+  if (kind === 'order') { const ks = draw(s, all.filter(k => !YOKAI[k].base), 5, rnd); return { ...start, items: KEYS.filter(k => ks.includes(k)).map(k => ({ k })), board: names(ks) }; }
+  if (kind === 'gap') { const rows = ROWS.map(r => r.keys.filter(k => all.includes(k) && !isYoon(k))).filter(r => r.length > 2), used = []; return { ...start, items: [0, 1, 2].map(() => { const row = pick(rows, rnd), k = pick(row.filter(x => !used.includes(x)).length ? row.filter(x => !used.includes(x)) : row, rnd); used.push(k); return { k, row, opts: names([k, ...names(KEYS.filter(x => !row.includes(x) && (all.includes(x) || !YOKAI[x].base))).slice(0, 3)]) }; }) }; }
+  if (kind === 'pair') { const can = all.filter(k => like(s, k).length); return { ...start, items: Array.from({ length: 5 }, () => { const k = can.length ? draw(s, can, 1, rnd)[0] : pick(all, rnd), o = like(s, k), mix = o.filter(x => s.k[k].mix.includes(x)); return { k, opts: names([k, pick(mix.length ? mix : o.length ? o : all.filter(x => x !== k && !same(x, k)), rnd)]) }; }) }; }
   if (kind === 'rush') { let last; return { ...start, left: 20, items: Array.from({ length: 40 }, () => { const k = last = draw(s, all.filter(x => x !== last), 1, rnd)[0]; return { k, opts: makeOptions(s, k, rnd, { known: true }) }; }) }; }
-  if (kind === 'huge') return { ...start, items: draw(s, all, 3, rnd).map(k => ({ k, corner: Math.floor(rnd() * 4), opts: makeOptions(s, k, rnd, { known: true }) })) };
-  const seen = all, hard = weakest(s).slice(0, 8), n = kind === 'chain' ? 4 : 3, keys = kind === 'spell' ? shuffle(hard, rnd).slice(0, n) : draw(s, seen, n, rnd);
+  if (kind === 'huge') return { ...start, items: draw(s, all.filter(k => !isYoon(k)), 3, rnd).map(k => ({ k, corner: Math.floor(rnd() * 4), opts: makeOptions(s, k, rnd, { known: true }) })) };
+  const seen = all, hard = weakest(s).filter(k => all.includes(k)).slice(0, 8), n = kind === 'chain' ? 4 : 3, keys = kind === 'spell' ? shuffle(hard, rnd).slice(0, n) : draw(s, seen, n, rnd);
   const items = keys.map(k => {
-    if (kind === 'mirror') { const opts = shuffle(seen.filter(x => !PLAIN.includes(x)), rnd).slice(0, 4); return { k: pick(opts, rnd), opts }; }
+    if (kind === 'mirror') { const opts = shuffle(seen.filter(x => !PLAIN.includes(x) && !isYoon(x)), rnd).slice(0, 4); return { k: pick(opts, rnd), opts }; }
     return { k, opts: kind === 'spell' ? null : makeOptions(s, k, rnd, { type: kind === 'listen' ? 'listen' : 'read', known: true }) };
   });
   return { kind, items, i: 0, right: 0, over: false };

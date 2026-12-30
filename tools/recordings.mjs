@@ -1,7 +1,7 @@
 // 把 Fukujinzuke 的真人錄音（Lingua Libre／Wikimedia Commons，CC BY 4.0）剪好、調整音量，放進 assets/voice
 // 用法：node tools/recordings.mjs <暫存資料夾> [檔名…]（需要 ffmpeg；原始檔沒下載過才會去抓，來源網站限速很嚴）
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { createHash } from 'node:crypto';
-
+import { KEYS, YOKAI, WORDS, isYoon, romaji } from '../js/data.js';
 
 // 檔名: 錄音的詞。n_ 開頭是妖怪名字（整個詞有錄音的才列；其他由 names.py 用單音拼）
 const RECORDINGS = {
@@ -15,6 +15,10 @@ const RECORDINGS = {
   ya: 'や', yu: 'ゆ', yo: 'よ', ra: 'ら', ri: 'り',
   ru: 'る', re: 'れ', ro: 'ろ', wa: 'わ', wo: 'を',
   n: 'ん',
+  ga: 'が', gi: 'ぎ', gu: 'ぐ', ge: 'げ', go: 'ご', za: 'ざ', ji: 'じ', zu: 'ず', ze: 'ぜ', zo: 'ぞ', da: 'だ', di: 'ぢ', du: 'づ', de: 'で', do: 'ど',
+  ba: 'ば', bi: 'び', bu: 'ぶ', be: 'べ', bo: 'ぼ', pa: 'ぱ', pi: 'ぴ', pu: 'ぷ', pe: 'ぺ', po: 'ぽ',
+  ...Object.fromEntries(KEYS.filter(isYoon).map(k => [k, YOKAI[k].kana])),
+  ...Object.fromEntries(WORDS.map(x => ['w_' + romaji(x.w), x.w])),
   n_o: 'おに', n_ki: '狐', n_n: 'ん',
 };
 // Commons 的目錄是檔名的 md5
