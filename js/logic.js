@@ -1,5 +1,5 @@
 // 遊戲規則（不碰畫面，方便測試）。rnd 一律由外面傳入。
-import { ROWS, KEYS, ALL, ALL_ROWS, YOKAI, MOVES, WORDS, PARTS, beats, hira, rom, baseOf, isWord, isYoon, isKata, same } from './data.js';
+import { ROWS, KEYS, ALL, ALL_ROWS, YOKAI, MOVES, WORDS, PARTS, beats, hira, rom, baseOf, isWord, isYoon, isKata, same, SONGS } from './data.js';
 import { EVOLVE } from './evolve.js';
 import { SKILLS, BONUS, LOOKALIKE } from './skills.js';
 import { STORY } from './story.js';
@@ -49,14 +49,16 @@ export const power = r => r.lv < 2 ? 0 : Math.max(2, r.lv - (r.off ? 1 : 0));
 
 // ── 主線：一行一章，先分批認識，再小戰鬥，最後是章末首領 ──
 export function stages(row) {
+  if (row.sets) return [...row.sets.map(keys => ({ type: 'learn', keys })), { type: 'drill' }, { type: 'boss' }];
   const n = row.keys.length, cut = n > 3 ? Math.floor(n / 2) : n, learn = row.by ? Array.from({ length: n / row.by }, (_, i) => row.keys.slice(i * row.by, (i + 1) * row.by)) : [row.keys.slice(0, cut), row.keys.slice(cut)].filter(a => a.length);
   return [...learn.map(keys => ({ type: 'learn', keys })), { type: 'drill' }, { type: 'boss' }];
 }
 export const cleared = (s, row) => s.ch[row.id] || 0;
 export const chapterDone = (s, row) => cleared(s, row) >= stages(row).length;
-export const chapterOpen = (s, i) => ALL_ROWS[i].kata ? kataLeft(s, ALL_ROWS[i]).length === 0 : i === 0 || chapterDone(s, ROWS[i - 1]);
+const DAKU = ['g', 'z', 'd', 'b', 'p'];
+export const chapterOpen = (s, i) => ALL_ROWS[i].sets ? ALL_ROWS.every(r => !(r.kata && !r.sets || DAKU.includes(r.id)) || chapterDone(s, r)) : ALL_ROWS[i].kata ? kataLeft(s, ALL_ROWS[i]).length === 0 : i === 0 || chapterDone(s, ROWS[i - 1]);
 // 片假名那一行要等同一行的平假名都練到「熟悉」；回傳還沒到的
-export const kataLeft = (s, row) => row.keys.map(k => YOKAI[k].kata).filter(k => s.k[k].lv < 2);
+export const kataLeft = (s, row) => row.sets ? [] : row.keys.map(k => YOKAI[k].kata).filter(k => s.k[k].lv < 2);
 export const nextChapter = s => ROWS.findIndex(r => !chapterDone(s, r));
 export const bossKey = row => STORY[row.id]?.boss ?? row.keys[row.keys.length - 1];
 
@@ -65,6 +67,11 @@ export const bossOf = row => { const f = STORY[row.id]?.foe, key = bossKey(row);
 const newRun = (hp, mode) => ({ mode, hp, max: hp, atk: 0, relics: [], charge: {}, ok: 0, miss: 0, learned: [], caught: [], up: [], tuned: [], pending: null, slow: 0, combo: 0, coins: 0, plus: [], told: [], ema: null, next: {}, later: [], solo: false, child: 0, bean: 0, half: false, trial: 0, debt: 0, gourd: false });
 export const rl = (run, id) => run.relics.includes(id) ? run.plus.includes(id) ? 2 : 1 : 0; // 御守等級：0 沒有、1 有、2 供奉過
 export function startStage(s, ch, stage) { const run = newRun(6 + bonus(s.team).hp, 'story'); run.ch = ch; run.stage = stage; return run; }
+// 歌名首領：打贏前面那一章才會出現，要依序唱出歌名才會倒下
+export const songOpen = (s, g) => chapterDone(s, ALL_ROWS.find(r => r.id === g.after));
+export const songDone = (s, g) => !!s.ch[g.id];
+export function startSong(s, id) { const g = SONGS.find(x => x.id === id), run = startStage(s, ALL_ROWS.findIndex(r => r.id === g.after), 0); run.song = id; return run; }
+export const songOf = run => SONGS.find(g => g.id === run.song);
 export function winStage(s, run) { const row = ALL_ROWS[run.ch], first = cleared(s, row) <= run.stage; if (first) s.ch[row.id] = run.stage + 1; return { first, chapter: first && chapterDone(s, row) }; }
 
 // ── 冒險：每次隨機的夜路 ──
@@ -121,6 +128,7 @@ export function draw(s, from, n, rnd) { const out = []; while (out.length < n) {
 const MOVESET = d => ['fog', 'chain', ...(d > 1 ? ['claw', 'rush'] : []), ...(d > 3 ? ['drain'] : [])];
 const foe = (hp, cd, moves, more) => ({ hp, max: hp, ...(cd ? { cd, cdMax: cd, moves, mi: 0 } : {}), ...more });
 export function makeWaves(s, run, type, rnd, keys) {
+  if (run.song) { const g = songOf(run); return [foe(g.hp, 4, ['chain', 'claw', 'fog', 'claw'], { boss: true, art: g.art, name: g.name, title: g.keys })]; }
   if (run.mode === 'story') {
     const row = ALL_ROWS[run.ch], st = stages(row)[run.stage];
     if (st.type === 'learn') return st.keys.map(key => foe(9, 0, null, { key }));
@@ -149,12 +157,12 @@ export const nextMove = e => e.cdMax ? e.moves[e.mi % e.moves.length] : null;
 const charge = (run, k, n) => { run.charge[k] = Math.max(0, Math.min(fullOf(k), (run.charge[k] || 0) + n)); };
 
 // 見到新的假名：標記為學過
-export function learn(s, run, k) { const r = s.k[k]; if (r.seen) return; r.seen = 1; r.lv = 1; r.day = clock.today(); run.learned.push(k); }
+export function learn(s, run, k) { for (const t of YOKAI[k].kin || [k]) { const r = s.k[t]; if (r.seen) continue; r.seen = 1; r.lv = 1; r.day = clock.today(); run.learned.push(t); } }
 
-const TWIN = ['xhe', 'xri']; // ヘ、リ 和平假名長得一樣，不考配對
+const TWIN = ['xhe', 'xbe', 'xpe', 'xri']; // ヘ、リ 和平假名長得一樣，不考配對
 const sameScript = (a, b) => isKata(a) === isKata(b);
 export function makeOptions(s, k, rnd, { type = 'read', known = false } = {}) {
-  const rowOf = ALL_ROWS.find(r => r.id === YOKAI[k].row).keys, all = ALL.filter(x => x !== k && sameScript(x, k) && !isWord(x) && !same(k, x, type === 'listen') && (s.k[x].seen || !YOKAI[x].base || YOKAI[x].row === YOKAI[k].row)), seen = all.filter(x => s.k[x].seen);
+  const rowOf = ALL_ROWS.find(r => r.id === YOKAI[k].row).keys, all = ALL.filter(x => x !== k && sameScript(x, k) && !isWord(x) && !same(k, x, type === 'listen') && !(k === 'xbar' && /^x[aiueo]$/.test(x)) && (s.k[x].seen || !YOKAI[x].base || YOKAI[x].row === YOKAI[k].row)), seen = all.filter(x => s.k[x].seen);
   const score = x => (s.k[x].seen ? 4 : 0) + (LOOKALIKE[k]?.has(x) ? s.k[k].lv > 1 ? 4 : 2 : 0) + (s.k[k].mix.includes(x) ? 5 : 0) + (rowOf.includes(x) ? 1.5 : 0) + rnd() * 3;
   return shuffle([k, ...(known && seen.length >= 3 ? seen : all).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).filter(([, x], i, a) => !a.slice(0, i).some(([, t]) => rom(t) === rom(x))).slice(0, 3).map(x => x[1])], rnd);
 }
@@ -170,7 +178,8 @@ function pickKey(s, b, rnd) {
   if (b.run.mode === 'adv') return e.key && e.key !== b.last && rnd() < .3 ? e.key : weighted(from, w, rnd);
   // 主線以這一行為主，混一點舊的；首領舊的比較多
   if (!e.boss && e.key !== b.last && rnd() < .5) return e.key;
-  const mine = ALL_ROWS[b.run.ch].keys, row = from.filter(k => mine.includes(k)), old = from.filter(k => !row.includes(k) && sameScript(k, mine[0]));
+  const mine = e.title || ALL_ROWS[b.run.ch].keys, row = from.filter(k => mine.includes(k)), old = from.filter(k => !row.includes(k) && sameScript(k, mine[0]));
+  if (!row.length && !old.length) return weighted(from, w, rnd); // 第一個片假名：先穿插平假名
   return weighted(row.length && (!old.length || rnd() < (e.boss ? .55 : .8)) ? row : old, w, rnd);
 }
 // 單字題：打拍子數有幾拍，或聽聲音分辨長短。只用全部學過的假名
@@ -196,6 +205,7 @@ function typeOf(s, b, k, rnd) {
   return lv >= 3 ? x < .7 ? 'spell' : 'listen' : lv === 2 ? x < .5 ? 'listen' : 'read' : 'read';
 }
 export function nextQuestion(s, b, rnd) {
+  const { title, hp } = enemy(b); if (title && hp <= 1) { const k = b.last = title[0]; return b.q = { k, type: 'title', seq: title, at: 0, cut: [], fog: false, rush: false, plus: 0, options: makeOptions(s, k, rnd, { type: 'listen' }) }; } // 歌名首領剩一口氣時，要唱出整個歌名
   const redo = b.redo, easy = b.retry.filter(r => r.easy).map(r => r.k), peeked = !redo && b.next.length > 0, k = pickKey(s, b, rnd), q = makeQuestion(s, b, k, rnd); if (peeked) { q.plus = b.peek; } if (redo) { q.plus = redo.d; b.redo = null; } if (!b.next.length) b.reroll = 0;
   if (b.chain && !isWord(k) && seenKana(s).length > b.chain) { // 連唸：一次好幾個，中途錯就停
     q.type = 'read'; q.at = 0; q.seq = [k, ...draw(s, seenKana(s).filter(x => x !== k), b.chain - 1, rnd)]; q.heads = undefined; q.song = b.song; q.lull = b.song ? b.lull : 0; b.chain = 0; b.song = undefined;
@@ -225,7 +235,7 @@ for (const [c, ...alt] of [['sh', 'sy'], ['j', 'jy', 'zy'], ['ch', 'ty', 'cy']])
 export const spellOk = (k, t) => (k = hira(k), t === k || !!ALT[k]?.includes(t));
 
 export const heal = (run, n) => { if (rl(run, 'mekura') === 1) n = Math.ceil(n / 2); const h = Math.min(run.max, run.hp + n) - run.hp; run.hp += h; return h; };
-function strike(b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
+function strike(b, dmg, ev, kind) { const e = enemy(b); e.hp = Math.max(e.title && !e.sung ? 1 : 0, e.hp - dmg); ev.push({ t: 'hit', dmg, kind }); }
 function hurt(b, ev, why) {
   const run = b.run; if (b.shield) { b.shield--; ev.push({ t: 'block' }); if (b.thorn) strike(b, b.thorn, ev, 'burn'); return; }
   const web = enemy(b).web; if (why === 'miss' && web?.silk) { web.silk = false; return ev.push({ t: 'say', text: '絲線擋住了' }); }
@@ -275,7 +285,8 @@ export function answer(s, b, val, rnd, used = 0) {
   if (!ok && val !== null && b.again && !q.graded) { q.graded = true; if (q.options) q.cut = [...q.cut, val]; else if (q.heads && YOKAI[val] && YOKAI[val].head !== YOKAI[k].head) q.cut = [...q.cut, YOKAI[val].head]; if (b.palm) ease(q, rnd); ev.push({ t: 'say', text: '再答一次' }); return { ok, ev, again: true }; }
   const fresh = ok && !b.sung.includes(k); if (fresh) b.sung.push(k);
   if (ok && run.ema?.k === k) { if (run.ema.got < 10) { run.ema.got++; run.coins++; } }
-  if (ok && q.seq && q.at < q.seq.length - 1) { q.at++; q.graded = false; q.k = b.last = q.seq[q.at]; q.cut = []; q.options = makeOptions(s, q.k, rnd, { known: run.mode === 'adv' }); return { ok, ev, partial: true }; }
+  if (ok && q.seq && q.at < q.seq.length - 1) { q.at++; q.graded = false; q.k = b.last = q.seq[q.at]; q.cut = []; q.options = makeOptions(s, q.k, rnd, { type: q.type === 'title' ? 'listen' : 'read', known: run.mode === 'adv' }); return { ok, ev, partial: true }; }
+  if (q.type === 'title') { const e = enemy(b); if (ok) e.sung = true; else { e.hp = Math.min(e.max, e.hp + 10); ev.push({ t: 'say', text: '歌名斷掉了' }); } }
   let dealt = 0; b.asked++; if (!ok || q.graded) b.missed++;
   if (ok) {
     b.combo++; b.best = Math.max(b.best, b.combo); const lim = limitOf(s, b), quick = lim > 0 && used <= lim / 2;
@@ -344,7 +355,8 @@ export function status(b) {
 
 // 戰鬥勝利：累積答對夠多的妖怪會被收服；打贏章末首領，整行都會跟你走
 export function winBattle(s, b) {
-  const run = b.run, got = [], all = run.mode === 'story' && enemy(b).boss ? ALL_ROWS[run.ch].keys : [];
+  const run = b.run, got = [], all = run.mode === 'story' && enemy(b).boss && !run.song ? ALL_ROWS[run.ch].keys : [];
+  if (run.song) s.ch[run.song] = 1;
   for (const k of all) if (isKata(k) && !s.k[k].caught) { s.k[k].caught = 1; got.push(k); } // 片假名的首領：整行進化
   for (const k of KEYS) { const r = s.k[k]; if (r.seen && !r.caught && (r.ok >= CATCH_AT || all.includes(k))) { r.caught = 1; got.push(k); run.caught.push(k); if (s.team.length < TEAM_MAX && !s.team.some(t => baseOf(t) === baseOf(k))) s.team.push(k); } }
   const healed = rl(run, 'sake') ? heal(run, rl(run, 'sake')) : 0;

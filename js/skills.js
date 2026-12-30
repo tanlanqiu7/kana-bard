@@ -73,6 +73,10 @@ for (const g of [...KATA_LIKE, 'a o', 'a nu me', 'a no', 'i ri', 'i ko', 'u e', 
   const m = g.split(' '); for (const k of m) (LOOKALIKE[k] ||= new Set()), m.forEach(x => x !== k && LOOKALIKE[k].add(x));
 }
 
+LOOKALIKE.xbar = new Set(['xni', 'xno', 'xso', 'xe', 'xko']);
+// 片假名的兩點、小圈：同一個底、同一個音的互相容易搞混
+for (const [k, y] of Object.entries(YOKAI)) if (y.kin) { const set = new Set([...y.kin, 'x' + y.base, ...Object.keys(YOKAI).filter(t => YOKAI[t].kin && YOKAI[t].base === y.base)]); set.delete(k); LOOKALIKE[k] = set; }
+
 // ── 第二部：技能沿用本尊，每種相多一點小效果 ──
 const PLUS = {
   怒: { v: [2, 3, 5], text: n => `再追加 ${n} 點傷害`, cast: (x, n) => x.hit(n) },
@@ -82,12 +86,12 @@ const PLUS = {
   長: { v: [1, 2, 3], text: n => `接下來 ${n} 題不計時`, cast: (x, n) => { x.b.free = Math.max(x.b.free || 0, n); } },
 };
 for (const [k, y] of Object.entries(YOKAI)) {
-  if (!y.base) continue; const s = SKILLS[y.base], p = PLUS[y.mood], n = s.v[0].length;
+  if (!y.base || y.kata) continue; const s = SKILLS[y.base], p = PLUS[y.mood], n = s.v[0].length;
   SKILLS[k] = { ...s, form: true, name: `${s.name}・${y.mood}`, v: s.v.map((v, i) => [...v, p.v[i]]), text: (...v) => `${s.text(...v.slice(0, n))}，${p.text(v[n])}`, cast: (x, ...v) => { s.cast(x, ...v.slice(0, n)); p.cast(x, v[n]); } };
 }
 Object.assign(BONUS, { g: BONUS.k, z: BONUS.s, d: BONUS.t, b: BONUS.h, p: BONUS.a, q: BONUS.t, v: BONUS.y, kg: BONUS.k, sj: BONUS.s, cn: BONUS.t, hbp: BONUS.h, mr: BONUS.m });
 // 和本尊、同本尊的其他相、同一組的拗音長得像
 for (const [k, y] of Object.entries(YOKAI)) {
-  if (!y.base || y.word) continue;
-  for (const [t, z] of Object.entries(YOKAI)) if (t !== k && !z.word && (y.ride ? z.ride && (z.head === y.head || z.base === y.base && z.ride === y.ride) : !z.ride && (t === y.base || z.base === y.base))) { (LOOKALIKE[k] ||= new Set()).add(t); (LOOKALIKE[t] ||= new Set()).add(k); }
+  if (!y.base || y.word || y.kata) continue;
+  for (const [t, z] of Object.entries(YOKAI)) if (t !== k && !z.word && !z.kata && (y.ride ? z.ride && (z.head === y.head || z.base === y.base && z.ride === y.ride) : !z.ride && (t === y.base || z.base === y.base))) { (LOOKALIKE[k] ||= new Set()).add(t); (LOOKALIKE[t] ||= new Set()).add(k); }
 }
