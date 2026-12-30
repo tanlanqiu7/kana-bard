@@ -54,7 +54,7 @@ const WORDS = [...WORDS1, ...BAR_WORDS.map(([w, zh, x]) => ({ w, zh, k: 'xbar', 
 // ── 查詢 ──
 export const hira = k => YOKAI[k]?.kata || k;            // 片假名的鍵 → 平假名的鍵
 export const rom = k => YOKAI[k]?.ro || hira(k);        // 畫面上的拼音（ぢ di → ji）
-export const baseOf = k => YOKAI[k].base || k;          // 變相妖怪的本尊
+export const baseOf = k => YOKAI[k].base || hira(k);          // 變相妖怪的本尊
 export const isWord = k => !!YOKAI[k]?.word;            // 促音、長音：沒有單音，用單字學
 export const isYoon = k => !!YOKAI[k]?.ride;
 export const sound = k => isWord(k) ? 'w_' + romaji(YOKAI[k].ex) : hira(k); // assets/voice 裡的檔名
