@@ -7,7 +7,7 @@ const hit = (s, b, k, used = 6, more) => { ask(b, k, more); const e = L.enemy(b)
 const fight = (ids = [], plus = [], d = 1) => { const [s, run] = make(d); run.relics = [...ids]; run.plus = [...plus]; const b = L.startBattle(s, run, 'boss', rng(2)); b.waves[0].cd = 99; return [s, run, b]; };
 
 test('御守 24 種：12 普通、8 稀有、4 詛咒，供奉前後說明不同', () => {
-  const n = [0, 0, 0]; for (const r of Object.values(RELICS)) { n[r.rare]++; assert.equal(r.text.length, 2); assert.notEqual(...r.text); } assert.deepEqual(n, [12, 8, 4]); assert.equal(Object.keys(EVENTS).length, 12);
+  const n = [0, 0, 0]; for (const r of Object.values(RELICS)) { n[r.rare]++; assert.equal(r.text.length, 2); assert.notEqual(...r.text); } assert.deepEqual(n, [12, 8, 4]); assert.equal(Object.keys(EVENTS).length, 26);
 });
 test('加傷害的御守：供奉後更強', () => {
   const base = (() => { const [s, , b] = fight(); return hit(s, b, 'ka'); })();
@@ -38,7 +38,7 @@ test('買東西：不會重複、鳥居不出詛咒，全部拿完也不會壞',
   const [, run] = make(); run.relics = Object.keys(RELICS); assert.deepEqual(N.choices(run, rng(1), true), []); run.coins = 9; assert.ok(N.lot(run, () => .01));
 });
 test('怪談：同一夜不重複，說好的效果會帶到下一場', () => {
-  const [s, run] = make(), r = rng(7); for (let i = 0; i < 200; i++) assert.notEqual(N.eventId(run, rng(i)), 'harp', '沒有御守就不會遇到舊琴'); run.told = []; run.relics = ['suna']; const ids = Object.keys(EVENTS).map(() => N.eventId(run, r)); assert.equal(new Set(ids).size, 12);
+  const [s, run] = make(), r = rng(7); for (let i = 0; i < 200; i++) assert.notEqual(N.eventId(run, rng(i)), 'harp', '沒有御守就不會遇到舊琴'); run.told = []; run.relics = ['suna']; const ids = Object.keys(EVENTS).map(() => N.eventId(run, r)); assert.equal(new Set(ids).size, 26);
   run.next = { freeze: 4, free: 5, shield: 1, deaf: 1 }; const b = L.startBattle(s, run, 'elite', r); assert.equal(b.waves[0].cd, b.waves[0].cdMax + 4); assert.deepEqual([b.free, b.shield, b.mute], [5, 1, 1]); assert.deepEqual(run.next, {}); assert.equal(b.before.next.freeze, 4);
   run.relics = []; for (const w of ['betcoin', 'offer', 'betall', 'sell', 'bless', 'swap']) assert.ok(N.blocked(run, w), w);
 });
@@ -56,4 +56,32 @@ test('弱點：看錯的字也 +1，兩個字更常一起當選項，存檔碼�
   ask(b, 'ho'); L.answer(s, b, 'mo', rng(1), 2); assert.equal(s.k.ho.weak, 2); assert.equal(s.k.mo.weak, 1); assert.deepEqual([s.k.ho.mix, s.k.mo.mix], [['mo'], ['ho']]); assert.ok(rate() > Math.max(before, 250), `${before} → ${rate()}`);
   s.run = null; assert.deepEqual(L.decode(L.encode(s)).k, s.k); s.k.ka.seen = 0; ask(b, 'ho'); L.answer(s, b, 'ka', rng(1), 2); assert.equal(s.k.ka.weak, 0, '沒學過的不算');
   for (let i = 0; i < 5; i++) { b.waves[0].hp = 99; hit(s, b, 'ho'); } assert.deepEqual(s.k.ho.mix, []);
+});
+test('每一夜至少一站怪談，那一站可以選考字或奇遇', () => {
+  for (let i = 0; i < 300; i++) { const m = L.makeMap(rng(i)), c = m.find(c => c.every(n => n.type === 'event')); assert.deepEqual(c.map(n => n.kind).sort(), ['exam', 'tale']); m.flat().forEach(n => assert.equal(!!n.kind, n.type === 'event')); }
+  const [, run] = make(); for (let i = 0; i < 100; i++) { assert.ok(N.isExam(N.eventId(run, rng(i), 'exam'))); assert.ok(!N.isExam(N.eventId(run, rng(i), 'tale'))); }
+});
+test('怪談的長效果：排給接下來幾場，離開戰鬥可以還原', () => {
+  const [s, run] = make(), r = rng(3), go = type => L.startBattle(s, run, type, r), clean = () => go('elite').waves[0];
+  const base = clean(); N.act(s, run, 'train', r); N.act(s, run, 'duet', r); assert.equal(run.later.length, 2); let b = go('elite'); assert.deepEqual([b.hurry, b.free], [1, 1]); assert.equal(b.before.later.length, 2); assert.equal(run.later.length, 1);
+  const atk = run.atk; L.winBattle(s, b); assert.equal(run.atk, atk); L.winBattle(s, go('elite')); assert.equal(run.atk, atk + 2); assert.equal(go('elite').hurry, 0);
+  run.hp = 5; N.act(s, run, 'row', r); assert.equal(run.hp, 4); assert.equal(go('elite').waves[0].max, Math.ceil(base.max * .75)); N.act(s, run, 'lecture', r); assert.equal(go('elite').waves[0].cdMax, base.cdMax + 1); N.act(s, run, 'bowl', r); assert.equal(go('elite').waves[0].cdMax, Math.max(2, base.cdMax - 1)); go('elite'); assert.equal(clean().cdMax, base.cdMax);
+  N.act(s, run, 'hide', r); assert.equal(go('elite').waves.length, 1); assert.ok(run.solo, '鳥居不算'); b = go('battle'); assert.equal(b.waves.length, 1); assert.equal(L.earn(b), 0); assert.ok(b.before.solo && !run.solo); assert.equal(go('battle').waves.length, 2);
+  run.coins = 6; N.act(s, run, 'cucumber', r); assert.equal(run.coins, 0); assert.equal(go('elite').dmg, 3); assert.equal(N.act(s, run, 'cucumber', r), '銅錢不夠。');
+});
+test('座敷童子、送行犬、賒帳、葫蘆、半價', () => {
+  const [s, run] = make(), r = rng(4), miss = b => { ask(b, 'ka'); return L.answer(s, b, null, r); }, go = () => { const b = L.startBattle(s, run, 'boss', r); b.waves[0].cd = 99; return b; };
+  N.act(s, run, 'invite', r); let b = go(); b.type = 'battle'; b.missed = 1; b.asked = 9; assert.equal(L.earn(b), 14); run.max = run.hp = 9; for (let i = 0; i < 3; i++) miss(b); assert.equal(run.child, 0); assert.equal(L.earn(b), 10);
+  N.act(s, run, 'follow', r); b = go(); L.winBattle(s, b); assert.equal(run.max, 10); N.act(s, run, 'follow', r); b = go(); miss(b); const hp = run.hp; L.winBattle(s, b); assert.equal(run.hp, hp - 1); assert.equal(run.max, 10);
+  run.coins = 8; N.act(s, run, 'feed', r); b = go(); const h = run.hp; miss(b); assert.equal(run.hp, h); miss(b); assert.equal(run.hp, h - 1);
+  run.coins = 0; N.act(s, run, 'debt', r); assert.equal(L.gain(run, 10), 0); assert.equal(L.gain(run, 10), 8); assert.equal(run.coins, 8);
+  run.hp = 5; N.act(s, run, 'gourd', r); run.hp = 1; b = go(); assert.ok(!miss(b).lost); assert.equal(run.hp, 1); assert.ok(miss(b).lost);
+  run.coins = 20; run.pending = { half: true }; assert.ok(N.buy(run, 'suna')); assert.equal(run.coins, 12);
+});
+test('新的考字玩法', () => {
+  const [s, run] = make(), r = rng(6); s.k.ke.mix = ['ho']; s.k.ho.mix = ['ke']; s.k.ke.weak = 4; N.act(s, run, 'untangle', r); assert.deepEqual([s.k.ke.mix, s.k.ho.mix, s.k.ke.weak], [[], [], 2]);
+  let x = N.makeExam(s, 'memory', r); assert.equal(x.cards.length, 8); const at = (k, kana) => x.cards.findIndex(c => c.k === k && !!c.kana === kana); for (const { k } of x.items) { assert.equal(N.flip(x, at(k, true)), 'one'); assert.equal(N.flip(x, at(k, true)), null); assert.equal(N.flip(x, at(k, false)), 'match'); x.up = []; } assert.ok(x.over); assert.equal(x.right, 4); run.coins = 0; N.reward(run, x, r); assert.equal(run.coins, 20);
+  x = N.makeExam(s, 'memory', r); for (let i = 0; i < 4; i++) { assert.ok(!x.over); N.flip(x, at(x.items[0].k, true)); assert.equal(N.flip(x, at(x.items[1].k, true)), 'miss'); x.up = []; } assert.ok(x.over);
+  for (let i = 0; i < 100; i++) for (const kind of ['gap', 'pair', 'order', 'rush', 'huge']) { const e = N.makeExam(s, kind, rng(i)); for (const t of e.items) if (t.opts) { assert.equal(new Set(t.opts).size, t.opts.length); assert.ok(t.opts.includes(t.k)); if (kind === 'pair') { assert.equal(t.opts.length, 2); assert.ok(!(t.opts.includes('o') && t.opts.includes('wo')), 'お 和 を 同音'); } if (kind === 'gap') assert.ok(t.opts.every(o => o === t.k || !t.row.includes(o))); } }
+  const few = L.newSave(); for (const k of KEYS.slice(0, 5)) few.k[k].seen = 1; for (let i = 0; i < 50; i++) for (const kind of ['gap', 'pair', 'order', 'rush', 'huge', 'memory', 'mirror', 'listen']) assert.ok(N.makeExam(few, kind, rng(i)).items.every(t => !t.opts || t.opts.length > 1 && t.opts.every(Boolean)), kind);
 });
