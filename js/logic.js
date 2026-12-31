@@ -319,7 +319,7 @@ export function answer(s, b, val, rnd, used = 0) {
   return { ok, ev, ...outcome(b) };
 }
 export function outcome(b) {
-  const e = enemy(b); if (e.hp <= 0 && e.tofu) { const half = rl(b.run, 'mekura') === 1 ? Math.ceil(e.tofu / 2) : e.tofu, got = heal(b.run, half), more = b.run.hp === b.run.max ? half - got : 0; if (e.change && more > 0 && b.run.mode === 'adv') gain(b.run, 3 * more); e.tofu = 0; }
+  const e = enemy(b); if (e.hp <= 0 && e.tofu) { const half = rl(b.run, 'mekura') === 1 ? Math.ceil(e.tofu / 2) : e.tofu, got = heal(b.run, e.tofu), more = b.run.hp === b.run.max ? half - got : 0; if (e.change && more > 0 && b.run.mode === 'adv') gain(b.run, 3 * more); e.tofu = 0; }
   if (e.hp <= 0) { if (b.run.hp < 1) b.run.hp = 1; } // 同歸於盡時，留你一口氣
   if (e.hp <= 0) return { down: true, won: b.i === b.waves.length - 1, lost: false };
   return { down: false, won: false, lost: b.run.hp <= 0 };
