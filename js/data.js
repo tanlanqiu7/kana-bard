@@ -1,10 +1,12 @@
 // 遊戲內容。加新的一行：ROWS 補順序、YOKAI 補資料；技能在 skills.js，劇情在 story.js。章節、冒險和存檔碼會自動跟上。
 import { MORE_ROWS, MORE_YOKAI } from './yokai-more.js';
+import { ROWS2, WORDS, forms } from './part2.js';
 
 export const ROWS = [
   { id: 'a', name: 'あ行', keys: ['a', 'i', 'u', 'e', 'o'] },
   { id: 'k', name: 'か行', keys: ['ka', 'ki', 'ku', 'ke', 'ko'] },
   ...MORE_ROWS,
+  ...ROWS2,
 ];
 export const KEYS = ROWS.flatMap(r => r.keys);
 
@@ -31,6 +33,27 @@ export const YOKAI = {
     memo: '上下兩筆，像樹幹上木靈的眉毛和嘴巴。', desc: '住在老樹裡。山裡的回音，據說就是木靈在回話，所以日文的回音也叫 こだま。' },
   ...MORE_YOKAI,
 };
+Object.assign(YOKAI, forms(YOKAI));
+
+// ── 查詢 ──
+export const rom = k => YOKAI[k]?.ro || k;             // 畫面上的拼音（ぢ di → ji）
+export const baseOf = k => YOKAI[k].base || k;          // 變相妖怪的本尊
+export const isWord = k => !!YOKAI[k]?.word;            // 促音、長音：沒有單音，用單字學
+export const isYoon = k => !!YOKAI[k]?.ride;
+export const sound = k => isWord(k) ? 'w_' + romaji(YOKAI[k].ex) : k; // assets/voice 裡的檔名
+const SAME = [['di', 'ji'], ['du', 'zu']];              // 唸起來、拼起來都一樣，不能同時當選項
+export const same = (a, b, ear = true) => SAME.some(g => g.includes(a) && g.includes(b)) || (ear && ['o', 'wo'].includes(a) && ['o', 'wo'].includes(b));
+
+// 把一個詞拆成拍：きゃ 算一拍，っ 和 ん 也各算一拍
+export const beats = w => w.match(/.[ゃゅょ]?/g);
+const KANA = Object.fromEntries(KEYS.filter(k => !isWord(k)).map(k => [YOKAI[k].kana, k]));
+const LONGS = { aa: 'la', ii: 'li', uu: 'lu', ei: 'le', ee: 'le', ou: 'lo', oo: 'lo' };
+// 這個詞用到哪些假名，全都學過才會拿來考
+export const parts = w => { const out = new Set(); let v = ''; for (const b of beats(w)) { if (b === 'っ') { out.add('lq'); v = ''; continue; } const k = KANA[b], r = rom(k); out.add(k); if (/^[aiueo]$/.test(k) && LONGS[v + k]) out.add(LONGS[v + k]); v = r.at(-1); } return [...out]; };
+// 整個詞的拼音：促音是下一個子音重複
+export const romaji = w => { let out = '', q = false; for (const b of beats(w)) { if (b === 'っ') { q = true; continue; } const r = rom(KANA[b]); out += (q ? r.startsWith('ch') ? 't' : r[0] : '') + r; q = false; } return out; };
+export const PARTS = Object.fromEntries(WORDS.map(x => [x.w, parts(x.w)]));
+export { WORDS };
 
 // 御守：text 的第二句是供奉（升級）後的效果
 export const RARE = ['普通', '稀有', '詛咒'];

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, EVENTS } from '../js/data.js'; import * as N from '../js/night.js'; import { SKILLS, BONUS, skillText } from '../js/skills.js'; import { STORY } from '../js/story.js';
+import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, EVENTS, PARTS, WORDS, rom, beats, romaji, isWord } from '../js/data.js'; import * as N from '../js/night.js'; import { SKILLS, BONUS, skillText } from '../js/skills.js'; import { STORY } from '../js/story.js';
 import { rng } from './rng.mjs';
 const adv = b => b.run.mode === 'adv';
 // 自動打一場；acc 是答對率，sec 是每題花幾秒
@@ -9,7 +9,7 @@ function fight(s, b, acc, sec, rnd, log) {
     L.nextQuestion(s, b, rnd); let o;
     for (const k of s.team) if (L.canSkill(s, b, k)) { o = L.useSkill(s, b, k, rnd); if (o.down) break; }
     while (!o?.down) {
-      const q = b.q; assert.ok(s.k[q.k].seen, '只考學過的假名'); if (q.options) { assert.equal(new Set(q.options).size, 4); assert.ok(q.options.includes(q.k)); if (adv(b)) q.options.forEach(x => assert.ok(s.k[x].seen, '選項也只放學過的')); }
+      const q = b.q; assert.ok(s.k[q.k].seen, '只考學過的假名'); if (q.word) { assert.equal(new Set(q.options).size, 4); assert.ok(q.options.includes(q.right)); assert.ok(PARTS[q.word.w].every(p => s.k[p].seen), q.word.w); } else if (q.heads) assert.equal(new Set(q.heads).size, 4); else if (q.options) { assert.equal(new Set(q.options.map(rom)).size, 4); assert.ok(q.options.includes(q.k)); if (adv(b)) q.options.forEach(x => assert.ok(s.k[x].seen, '選項也只放學過的')); }
       log.q++; log.types[q.seq ? 'chain' : q.type] = (log.types[q.seq ? 'chain' : q.type] || 0) + 1;
       o = L.answer(s, b, rnd() < acc ? b.q.k : null, rnd, sec); if (!o.partial && !o.again) break; o = null;
     }

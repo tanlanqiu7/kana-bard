@@ -181,3 +181,25 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 .sutra { display: flex; gap: 5px; font-size: 32px; } .sutra > * { width: 44px; line-height: 52px; text-align: center; background: var(--gofun); border: 2px solid var(--sumi); } .sutra i { font-style: normal; background: var(--shu); color: #fbf1da; }
 .exam .q:has(.sutra) { flex-direction: column; gap: 14px; } .exam .timer { border: 2px solid var(--sumi); } .exam .timer i { transition: transform .1s linear; }
 .ofuda.huge { overflow: hidden; position: relative; } .ofuda.huge .jp { position: absolute; font-size: 160px; line-height: 1; } .huge.c0 .jp { left: -14px; top: -14px; } .huge.c1 .jp { right: -14px; top: -14px; } .huge.c2 .jp { left: -14px; bottom: -14px; } .huge.c3 .jp { right: -14px; bottom: -14px; }
+
+/* 第二部：拗音兩個字、單字題、拼合體 */
+.ofuda .duo { font-size: .62em; white-space: nowrap; letter-spacing: -.06em; } .chips .duo, .node i .duo, .sutra .duo { font-size: .66em; white-space: nowrap; letter-spacing: -.06em; }
+.ofuda.word { width: auto; min-width: 92px; padding: 0 16px; font-size: 32px; white-space: nowrap; } .ofuda.word .duo { font-size: 1em; } .ofuda.latin.word { font-size: 28px; } .opt.phrase { font-size: 25px; }
+.syl { flex-wrap: wrap; } .syl > span:has(.duo) { width: 58px; } .stage small { overflow-wrap: anywhere; } .sutra { flex-wrap: wrap; justify-content: center; }
+.keys.more { grid-template-columns: repeat(8, 1fr); gap: 5px; } .keys.more button { font-size: 23px; } .keys.more .send { font-size: 16px; }
+.join { display: grid; gap: 9px; } .opts.three { grid-template-columns: repeat(3, 1fr); } .join .opts:first-child { grid-template-columns: repeat(4, 1fr); } .join .opt { min-height: 54px; } .opt[aria-pressed=true] { background: var(--kin); opacity: 1; }
+.words { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .words.one { grid-template-columns: 1fr; } .words button { border: 2px solid var(--sumi); background: var(--gofun); padding: 7px 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; text-align: left; line-height: 1.3; min-height: 60px; } .words svg { width: 24px; height: 24px; color: var(--shu2); grid-row: 1 / 4; } .words b { font-weight: 400; font-size: 22px; } .words small { grid-column: 2; font-size: 14px; color: var(--dim); }
+.words.one button { grid-template-columns: auto auto 1fr 1fr; min-height: 46px; } .words.one svg { grid-row: 1; } .words.one small { grid-column: auto; }
+.glyph.wide .strokes { flex: 0 1 auto; width: min(230px, 44vw); min-width: 0; } .who h2 { max-height: 250px; }
+.opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .yk b { white-space: nowrap; } .yk b:not(:only-child) { font-size: 28px; }
+.q:has(> .ofuda.word) { flex-wrap: wrap; gap: 8px 14px; } .q:has(> .ofuda.word) > div:not(.ofuda) { flex: 1 1 100%; text-align: center; order: 1; } .q > .ofuda.word { height: 84px; } .fix .q:has(> .ofuda.word) { justify-content: center; } .fix .q > .ofuda.word ~ .ico.say { margin: 0; }
+@media (min-width: 760px) and (min-height: 560px) { .opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .col.trio { grid-template-columns: repeat(6, 1fr); } .opts.three { grid-template-columns: repeat(3, 1fr); } .join { width: min(680px, 100%); margin: 0 auto; } .words { grid-template-columns: repeat(2, 1fr); } }
+.opts.five { grid-template-columns: repeat(5, 1fr); } .opts.cards8 { grid-template-columns: repeat(4, 1fr); }
+/* 小螢幕：答錯的說明可以捲，「繼續」固定在底部；技能說明最多兩行 */
+.battle .ask:has(.fix) { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: start; } .fix > .btn.main { position: sticky; bottom: 0; } .sheet .lesson, .paper.lesson { min-width: 0; } .sheet .lesson { grid-template-columns: minmax(0, 1fr); }
+.node i .duo { font-size: 13px; }
+@media (max-height: 700px) { .battle .ask:has(.fix) ~ .team { display: none; } .ofuda.latin:not(.word) { font-size: 30px; } .mate small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
+@media (max-width: 380px) { .glyph { gap: 10px; } .glyph > div { min-width: 108px; } .strokes { width: min(150px, 38vw); } }
+@media (max-height: 600px) and (orientation: portrait) { .scene { min-height: 130px; } .ask { gap: 7px; min-height: 0; } .q > .ofuda.word { height: 60px; } .ofuda.sound:has(+ .word) { width: 60px; height: 60px; } }
+@media (max-height: 520px) and (orientation: landscape) { .battle .bar { grid-row: 1; } .battle .team { grid-row: 4; } }
+@media (max-width: 759px) { .battle .ask:has(.fix) { padding-bottom: 0; } .battle .ask:has(.fix) ~ .team { display: none; } .fix > .btn.main { margin-bottom: 8px; box-shadow: inset 0 0 0 3px var(--shu), inset 0 0 0 4px #fbf1da88, 0 10px 0 var(--paper); } }

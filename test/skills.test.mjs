@@ -1,11 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as L from '../js/logic.js'; import { KEYS } from '../js/data.js'; import { SKILLS, skillText } from '../js/skills.js'; import { rng } from './rng.mjs';
-const save = lv => { const s = L.newSave(); for (const k of KEYS) s.k[k] = { ...s.k[k], seen: 1, caught: 1, lv, ok: 9, streak: 2, day: L.clock.today() }; return s; };
+import * as L from '../js/logic.js'; import { KEYS as ALL, YOKAI } from '../js/data.js'; import { SKILLS, skillText } from '../js/skills.js'; import { rng } from './rng.mjs';
+const KEYS = ALL.filter(k => !YOKAI[k].base), save = lv => { const s = L.newSave(); for (const k of KEYS) s.k[k] = { ...s.k[k], seen: 1, caught: 1, lv, ok: 9, streak: 2, day: L.clock.today() }; return s; };
 function setup(lv, team, { type = 'battle', hp = 6, combo = 0, sung = 0, uses = 0, foe = 1, cd, story = false } = {}) {
   const s = save(lv), r = rng(3); s.team = team; const run = story ? L.startStage(s, 2, 2) : L.startRun(s, 3, r), b = L.startBattle(s, run, type, r); run.max = 6; run.hp = hp; b.combo = combo; b.sung = KEYS.slice(0, sung); for (const k of team) { b.uses[k] = uses; run.charge[k] = 9; }
   const e = L.enemy(b); e.hp = Math.ceil(e.max * foe); if (cd) e.cd = cd; L.nextQuestion(s, b, r); return { s, b, r, e, run };
 }
-test('46 招說明都不同，去掉數字也不同', () => { for (const lv of [2, 3, 4]) assert.equal(new Set(KEYS.map(k => skillText(k, lv).replace(/\d+/g, '#'))).size, 46); assert.equal(new Set(KEYS.map(k => SKILLS[k].name)).size, 46); assert.equal(Object.keys(SKILLS).length, 46); });
+test('46 招說明都不同，去掉數字也不同', () => { for (const lv of [2, 3, 4]) assert.equal(new Set(KEYS.map(k => skillText(k, lv).replace(/\d+/g, '#'))).size, 46); assert.equal(new Set(KEYS.map(k => SKILLS[k].name)).size, 46); assert.equal(Object.keys(SKILLS).length, ALL.length); for (const k of ALL) assert.ok(SKILLS[k].v.length === 3 && skillText(k, 3)); });
 test('升級一定變強：每招每級至少一個數字變大，沒有變小', () => { for (const k of KEYS) { const v = SKILLS[k].v; for (const i of [1, 2]) assert.ok(v[i].every((n, j) => n >= v[i - 1][j]), k); assert.ok(v[2].some((n, j) => n > v[0][j]), k); } });
 // 每種情況都試兩種：後面還有一隻、只有一隻強敵
 test('直接傷害的招式：每一招都有自己最強的時候，沒有純弱化版', () => {

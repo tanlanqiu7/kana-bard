@@ -15,7 +15,8 @@
 - `js/data.js`：假名、妖怪、御守、招式、怪談的內容，要加新的一行從這裡開始
 - `js/night.js`：冒險路上的神社（買御守、抽籤、繪馬、供奉）、茶屋和怪談的規則
 - `js/yokai-more.js`：さ行～ん 的妖怪；`js/lore.js`：圖鑑的妖怪介紹
-- `js/skills.js`：妖怪技能、同行加成、相似字；`js/story.js`：各章劇情與首領（46 個假名都已寫好）
+- `js/part2.js`：第 11～22 章的濁音、半濁音、促音、長音、拗音，和考拍子用的單字
+- `js/skills.js`：妖怪技能、同行加成、相似字；`js/story.js`：各章劇情與首領（22 章）
 - `js/logic.js`：遊戲規則，`npm test` 會檢查規則與難度
 - `js/main.js`、`css/style.css`：畫面
 - `tools/art/`：角色與場景的繪圖程式，`node tools/art/build.mjs` 重新產生圖片（需要 Playwright）
