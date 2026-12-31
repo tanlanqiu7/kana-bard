@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync } from 'node:fs';
-import * as L from '../js/logic.js'; import { ROWS, KEYS, YOKAI, WORDS, PARTS, beats, romaji, rom, isWord, isYoon, same, baseOf } from '../js/data.js'; import { makeExam } from '../js/night.js'; import { ROWS2 } from '../js/part2.js'; import { STROKES } from '../js/strokes.js'; import { rng } from './rng.mjs';
+import * as L from '../js/logic.js'; import { ROWS, KEYS, ALL, YOKAI, WORDS, PARTS, beats, romaji, rom, isWord, isYoon, same, baseOf } from '../js/data.js'; import { makeExam } from '../js/night.js'; import { ROWS2 } from '../js/part2.js'; import { STROKES } from '../js/strokes.js'; import { rng } from './rng.mjs';
 const keys = ROWS2.flatMap(r => r.keys), full = () => { const s = L.newSave(); for (const k of KEYS) Object.assign(s.k[k], { seen: 1, caught: 1, lv: 2, ok: 5, day: L.clock.today() }); return s; };
 test('濁音 20、半濁音 5、拗音 33、促音 1、長音 5，資料和圖都齊', () => {
   const n = m => keys.filter(k => YOKAI[k].mood === m).length; assert.deepEqual(['怒', '笑', '合', '縮', '長'].map(n), [20, 5, 33, 1, 5]); assert.equal(ROWS.length, 22); assert.equal(new Set(KEYS.map(k => YOKAI[k].kana)).size, KEYS.length);
@@ -7,7 +7,7 @@ test('濁音 20、半濁音 5、拗音 33、促音 1、長音 5，資料和圖�
 });
 test('單字：拍數、拼音、錯的選項都分得開', () => {
   for (const [w, n, r] of [['がっこう', 4, 'gakkou'], ['きょう', 2, 'kyou'], ['おばあさん', 5, 'obaasan'], ['こっち', 3, 'kotchi'], ['せんせい', 4, 'sensei'], ['だいじょうぶ', 5, 'daijoubu']]) { assert.equal(beats(w).length, n); assert.equal(romaji(w), r); }
-  assert.deepEqual(PARTS['がっこう'], ['ga', 'lq', 'ko', 'u', 'lo']); for (const x of WORDS) { assert.ok(PARTS[x.w].every(p => KEYS.includes(p)), x.w); if (x.k) assert.equal(new Set([x.w, ...x.x]).size, 4, x.w); }
+  assert.deepEqual(PARTS['がっこう'], ['ga', 'lq', 'ko', 'u', 'lo']); for (const x of WORDS) { assert.ok(PARTS[x.w].every(p => ALL.includes(p)), x.w); if (x.k) assert.equal(new Set([x.w, ...x.x]).size, 4, x.w); }
   for (const k of KEYS.filter(isWord)) { const s = L.newSave(); for (const r of ROWS) { for (const t of r.keys) s.k[t].seen = 1; if (r.keys.includes(k)) assert.ok(L.wordsFor(s, k).length >= 2, k); } }
 });
 test('ぢ じ、づ ず 不會同時當選項，選項的拼音也不重複', () => { const s = full(); for (let i = 0; i < 400; i++) for (const [a, b] of [['di', 'ji'], ['zu', 'du']]) for (const type of ['read', 'listen']) { const o = L.makeOptions(s, a, rng(i), { type }); assert.ok(!o.includes(b)); assert.equal(new Set(o.map(rom)).size, 4); } assert.ok(same('di', 'ji') && L.spellOk('di', 'ji') && L.spellOk('du', 'zu') && L.spellOk('ja', 'zya') && L.spellOk('cha', 'tya') && !L.spellOk('ji', 'gi')); });
