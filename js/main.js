@@ -49,8 +49,8 @@ function strokes(k) {
 // 筆順、發音與例字。促音和長音沒有單音，改列單字
 const sample = (w, zh) => { zh ??= WORDS.find(t => t.w === w).zh; return `<button data-act="word" data-arg="${w}" aria-label="聽 ${w}">${SOUND}<b lang="ja" class="jp">${w}</b><small>${romaji(w)}・${beats(w).length} 拍</small><small>${zh}</small></button>`; };
 function glyph(k, label) {
-  if (isWord(k)) return `<div class="words">${[YOKAI[k].ex, ...L.wordsFor(S, k).map(x => x.w).filter(w => w !== YOKAI[k].ex)].slice(0, 4).map(sample).join('')}</div>`;
-  const y = YOKAI[k], ex = y.eg ? sample(y.eg, y.mean) : isYoon(k) && sample(WORDS.find(x => PARTS[x.w].includes(k)).w), twin = isKata(k) ? `<p class="twin">${jp(YOKAI[hira(k)].kana)}<i>→</i>${jp(y.kana)}</p>` : '';
+  if (isWord(k)) return `<div class="words">${[YOKAI[k].ex, ...L.wordsFor(S, k).map(x => x.w).filter(w => w !== YOKAI[k].ex)].slice(0, 4).map(w => sample(w)).join('')}</div>`;
+  const y = YOKAI[k], w = isYoon(k) && WORDS.find(x => PARTS[x.w].includes(k)), ex = y.eg ? sample(y.eg, y.mean) : w && sample(w.w), twin = isKata(k) ? `<p class="twin">${jp(YOKAI[hira(k)].kana)}<i>→</i>${jp(y.kana)}</p>` : '';
   return `<div class="glyph ${isYoon(k) ? 'wide' : ''}">${strokes(k)}<div>${twin}<strong class="romaji">${rom(k)}</strong><button class="btn hear" data-act="say" data-arg="${k}">${SOUND}${label}</button><button class="btn small" data-act="sayname" data-arg="${k}">聽名字</button><button class="btn small" data-act="redraw">再寫一次</button></div></div>${ex ? `<div class="words one">${ex}</div>` : ''}`;
 }
 const redraw = el => { const o = $('.strokes', el), n = o.cloneNode(true); o.replaceWith(n); };
@@ -96,12 +96,12 @@ function chapters() {
   const kata = shelf === 'kata', list = kata ? KATA_ROWS : ROWS, now = kata ? KATA_ROWS.findIndex(r => L.chapterOpen(S, ALL_ROWS.indexOf(r)) && !L.chapterDone(S, r)) : L.nextChapter(S);
   const what = (row, x) => x.keys ? row.sets && YOKAI[x.keys[0]].kin ? `${jp(x.keys.map(k => YOKAI[k].kana).join('・'))}行` : jp(x.keys.map(k => YOKAI[k].kana).join('')) : x.type === 'boss' ? `<span lang="ja">${S.k[L.bossKey(row)].seen ? L.bossOf(row).name : '？'}</span>` : row.keys.length > 1 ? '整行混著考' : '用單字練';
   const wait = row => { if (row.sets) return '前十章片假名和平假名的濁音、半濁音都走完，就會打開。'; const left = L.kataLeft(S, row); return `${left.map(k => S.k[k].seen ? jp(YOKAI[k].kana) : '？').join('、')} 練到「熟悉」就能進化。${left.some(k => S.k[k].seen) ? '去百鬼夜行練。' : ''}`; };
-  show('chapters', `<header class="bar">${back('home', '回首頁')}<h2>繪卷</h2><button class="link" data-act="codex">圖鑑</button></header><div class="tabs" role="group" aria-label="選擇要學的字"><button data-act="shelf" data-arg="hira" aria-pressed="${!kata}">平假名</button><button data-act="shelf" data-arg="kata" aria-pressed="${kata}">片假名・進化</button></div><div class="chaps">${kata ? '<p class="how">同一個音，換一種寫法。一行五隻都練到「熟悉」，那一行就能進化。</p>' : ''}${list.map((row, j) => {
+  show('chapters', `<header class="bar">${back('home', '回首頁')}<h2>繪卷</h2><button class="link" data-act="codex">圖鑑</button></header><div class="tabs" role="group" aria-label="選擇要學的字"><button data-act="shelf" data-arg="hira" aria-pressed="${!kata}">平假名</button><button data-act="shelf" data-arg="kata" aria-pressed="${kata}">片假名・進化</button></div><div class="chaps">${kata ? '<p class="how">同一個音，換一種寫法。一行的妖怪都練到「熟悉」，那一行就能進化。</p>' : ''}${list.map((row, j) => {
     const i = ALL_ROWS.indexOf(row), open = L.chapterOpen(S, i), n = L.cleared(S, row), st = L.stages(row), done = n >= st.length, keys = row.sets ? ['xbar', ...row.sets.slice(1).flat()] : row.keys;
     return `<section class="chap ${done ? 'done' : open ? 'cur' : 'shut'}" ${j === now ? 'id="now"' : ''}><h3><small>${kata ? `${row.name}　` : ''}第${NUM[j + 1]}章</small>${open ? STORY[row.id].title : '還沒走到'}</h3>
       <div class="syl">${keys.map(k => `<span class="${S.k[k].seen ? 'lv' + S.k[k].lv : ''}">${jp(S.k[k].seen || open ? YOKAI[k].kana : '？')}</span>`).join('')}</div>${kata && !open ? `<p class="need">${wait(row)}</p>` : ''}
       ${open ? `<div class="stages">${st.map((x, m) => `<button class="stage ${m < n ? 'past' : m === n ? 'go' : ''}" ${m <= n ? `data-act="stage" data-arg="${i}.${m}"` : 'disabled'}><b>${STAGE[x.type]}</b><small>${what(row, x)}</small></button>`).join('')}</div>` : ''}</section>`;
-  }).join('')}${kata ? `<section class="songs"><h3>歌名首領</h3><p>要用片假名把歌名從頭唱到尾，牠才會倒下。</p>${SONGS.map(g => { const open = L.songOpen(S, g), won = L.songDone(S, g), from = ALL_ROWS.findIndex(r => r.id === g.after); return `<button class="song ${won ? 'past' : ''}" data-act="song" data-arg="${g.id}" ${open ? '' : 'disabled'}>${img(g.art)}<span><b>${won ? jp(g.song) : open ? g.name : '？'}</b><small>${won ? `唱出來了・${g.name}` : open ? `歌名有 ${g.keys.length} 個字` : `走完片假名第${NUM[from - ROWS.length + 1]}章就會出現`}</small></span></button>`; }).join('')}</section>` : ''}</div>`);
+  }).join('')}${kata ? `<section class="songs"><h3>歌名首領</h3><p>要用片假名把歌名從頭唱到尾，牠才會倒下。</p>${SONGS.map(g => { const open = L.songOpen(S, g), won = L.songDone(S, g), from = ALL_ROWS.findIndex(r => r.id === g.after); return `<button class="song ${won ? 'past' : ''}" data-act="song" data-arg="${g.id}" ${open ? '' : 'disabled'}>${img(g.art)}<span><b>${won ? jp(g.song) : open ? g.name : '？'}</b><small>${won ? `唱出來了・${g.name}` : open ? `歌名有 ${g.keys.length} 個字` : L.chapterDone(S, ALL_ROWS[from]) ? `還差 ${jp(g.keys.filter(k => !S.k[k].seen).map(k => YOKAI[k].kana).join('、'))} 沒學` : `走完片假名第${NUM[from - ROWS.length + 1]}章就會出現`}</small></span></button>`; }).join('')}</section>` : ''}</div>`);
   $('#now')?.scrollIntoView({ block: 'center' });
 }
 function stage(arg) {
@@ -112,13 +112,13 @@ function stage(arg) {
   if (st === 0 && L.cleared(S, row) === 0) return story(STORY[row.id].in, '走吧', go); go();
 }
 // 歌名首領
-function song(id) {
+function song(id, retry) {
   const g = SONGS.find(x => x.id === id), go = () => { const run = L.startSong(S, id); run.again = L.songDone(S, g); B = L.startBattle(S, run, 'boss', rnd); preload(g.keys); battle(); intro('歌名首領　' + g.name, () => ask()); };
-  L.songDone(S, g) ? go() : story(g.in, '唱給牠聽', go);
+  L.songDone(S, g) || retry === true ? go() : story(g.in, '唱給牠聽', go);
 }
 function songEnd(win, run) {
   const g = L.songOf(run), first = win && !run.again; B = null; busy = false; save();
-  const end = () => { win ? sfx.win() : sfx.lose(); show('end ' + (win ? 'dawn' : 'dark'), `<div class="view"></div><section class="paper"><p class="eyebrow">歌名首領　${g.name}</p><h2>${win ? jp(g.song) : '差一點'}</h2><p>${win ? `你用片假名唱出了整個歌名：${jp(g.keys.map(k => YOKAI[k].kana).join('・'))}` : '學過的字都還在，再唱一次就好。'}</p>${score(run)}${win ? btn('scroll', '回繪卷', 'main') : btn('song', '再唱一次', 'main', g.id) + btn('scroll', '回繪卷')}</section>`); };
+  const end = () => { win ? sfx.win() : sfx.lose(); show('end ' + (win ? 'dawn' : 'dark'), `<div class="view"></div><section class="paper"><p class="eyebrow">歌名首領　${g.name}</p><h2>${win ? jp(g.song) : '差一點'}</h2><p>${win ? `你用片假名唱出了整個歌名：${jp(g.keys.map(k => YOKAI[k].kana).join('・'))}` : '學過的字都還在，再唱一次就好。'}</p>${score(run)}${win ? btn('scroll', '回繪卷', 'main') : btn('resong', '再唱一次', 'main', g.id) + btn('scroll', '回繪卷')}</section>`); };
   first ? story([g.out], '記在心裡', end) : end();
 }
 function stageEnd(win, run, got) {
@@ -266,7 +266,7 @@ function battle() {
   show('battle', `${bar(B.run)}
     <div class="scene ${big ? 'is-boss' : boss ? 'is-lord' : ''}" style="--x:${sceneX()}%">
       <div class="foe ${e.elite ? 'elite' : ''}">${e.art ? img(e.art) : yimg(e.key)}</div>${img('hero', 'hero')}
-      ${!e.key ? `<div class="plate"><span class="tate" lang="ja">${foeName(e)}</span></div>` : `<button class="plate" data-act="sayname" data-arg="${e.key}" aria-label="重聽妖怪名字 ${foeName(e)}"><span class="tate" lang="ja">${foeName(e)}</span>${SOUND}</button>`}
+      ${!e.key ? `<div class="plate"><span class="tate" lang="ja">${foeName(e)}</span></div>` : `<button class="plate" data-act="sayname" data-arg="${e.key}" aria-label="重聽妖怪名字 ${foeName(e)}"><span class="tate ${foeName(e).length > 6 ? 'lname' : ''}" lang="ja">${foeName(e)}</span>${SOUND}</button>`}
       <div class="foebar"><div class="hp"><i style="width:${e.hp / e.max * 100}%"></i></div><span class="num">${e.hp}</span>${e.cdMax ? `<span class="cd"></span>` : ''}${boss || isKata(e.key) || S.k[e.key].caught ? '' : '<span class="seal"></span>'}</div>
       <div class="combo"></div><div class="fx"></div><button class="ico pause" data-act="pause" aria-label="暫停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" fill="none"/></svg></button>
       ${B.waves.length > 1 ? `<div class="count">第 ${B.i + 1}／${B.waves.length} 隻</div>` : ''}
@@ -283,7 +283,7 @@ function paint() {
   $('.combo').innerHTML = L.status(B).map(t => `<span>${t}</span>`).join('');
   $('.team').innerHTML = S.team.length ? S.team.map(k => { const c = run.charge[k] || 0, on = L.canSkill(S, B, k) && !busy, lock = !L.power(S.k[k]), s = skillOf(k); return `<button class="mate ${lock ? 'lock' : on || c >= L.costOf(B, k) ? 'ready' : ''}" data-act="skill" data-arg="${k}" ${on ? '' : 'disabled'} aria-label="${s.name}：${lock ? '還沒解鎖' : s.text}">${yimg(k)}<span><b>${s.name}${L.evo(S, k) ? '<i class="evo">進</i>' : ''}</b><small>${lock ? '練到「熟悉」就能用' : s.text}</small><em>${lock ? '' : Array.from({ length: L.costOf(B, k) }, (_, i) => `<i class="${i < c ? 'on' : ''}"></i>`).join('')}</em></span></button>`; }).join('') : `<p class="empty">同一隻妖怪答對 ${L.CATCH_AT} 次就能收服，牠會在這裡幫你。</p>`;
 }
-async function intro(text, next) { busy = true; paint(); const fx = $('.fx'); fx.innerHTML = `<div class="title tate" lang="ja">${text}</div>`; await wait(calm ? 500 : 950); if (!B || screen !== 'battle') return; fx.innerHTML = ''; next(); }
+async function intro(text, next) { const b = B; busy = true; paint(); const fx = $('.fx'); fx.innerHTML = `<div class="title tate" lang="ja">${text}</div>`; await wait(calm ? 500 : 950); if (B !== b || screen !== 'battle') return; fx.innerHTML = ''; next(); }
 
 // 作答倒數：只有輪到你答題時才走，看結果、開視窗、切到別的 App 都會停
 const T = { left: 0, total: 0, used: 0, last: 0, on: false, id: 0 };
@@ -314,11 +314,11 @@ function keypad() { // 學到濁音才多出 g z d b p j，改成一列 8 個
 let head = ''; // 拼合體時先選好的大字
 const TAILS = { ya: 'ゃ', yu: 'ゅ', yo: 'ょ' };
 function joiner(q) {
-  return `<div class="join"><div class="opts">${q.heads.map((h, i) => `<button class="opt kana" data-act="head" data-arg="${h}" aria-pressed="${head === h}" ${q.cut.includes(h) ? 'disabled' : ''}><small>${i + 1}</small>${jp(YOKAI[h].kana)}</button>`).join('')}</div><div class="opts three">${Object.entries(TAILS).map(([r, t]) => `<button class="opt kana" data-act="ride" data-arg="${r}" ${head ? '' : 'disabled'}>${jp(t)}</button>`).join('')}</div></div>`;
+  return `<div class="join"><div class="opts">${q.heads.map((h, i) => `<button class="opt kana" data-act="head" data-arg="${h}" aria-pressed="${head === h}" ${q.cut.includes(h) ? 'disabled' : ''}><small>${i + 1}</small>${jp(YOKAI[h].kana)}</button>`).join('')}</div><div class="opts three">${Object.entries(TAILS).map(([r, t], i) => `<button class="opt kana" data-act="ride" data-arg="${r}" ${head ? '' : 'disabled'}><small>${i + 5}</small>${jp(t)}</button>`).join('')}</div></div>`;
 }
 function renderAsk() {
   const q = B.q, y = YOKAI[q.k], kana = ['listen', 'find', 'kpair', 'kpair2', 'title'].includes(q.type), face = o => YOKAI[q.type === 'kpair2' ? hira(o) : o].kana, fog = q.fog ? '<i class="fog"></i>' : ''; head = q.type === 'join' && q.heads.includes(head) && !q.cut.includes(head) ? head : '';
-  const opt = (o, i) => `<button class="opt ${kana ? 'kana' : q.type === 'pair' ? 'kana phrase' : ''}" data-act="answer" data-arg="${o}" ${q.cut.includes(o) ? 'disabled' : ''}><small>${i + 1}</small>${kana ? jp(face(o)) : q.type === 'pair' ? jp(o) : q.type === 'beat' ? `${o} 拍` : rom(o)}</button>`;
+  const opt = (o, i) => `<button class="opt ${kana ? 'kana' : q.type === 'pair' ? 'kana phrase' : ''}" data-act="answer" data-arg="${o}" ${q.cut.includes(o) ? 'disabled' : ''}>${q.type === 'beat' ? '' : `<small>${i + 1}</small>`}${kana ? jp(face(o)) : q.type === 'pair' ? jp(o) : q.type === 'beat' ? `${o} 拍` : rom(o)}</button>`;
   const latin = t => `<div class="ofuda latin ${t.length > 3 ? 'word' : ''}">${t}</div>`, show = q.type === 'beat' && (q.quiet || B.run.mode === 'story'); // 主線打拍子時看得到字
   const card = q.type === 'title' ? `<div class="chain title-q">${q.seq.map((k, i) => `<div class="ofuda ${i < q.at ? 'past' : i === q.at ? 'now' : ''}">${i < q.at ? jp(YOKAI[k].kana) : `<small>${k === 'xbar' ? '拉長' : rom(k)}</small>`}</div>`).join('')}</div>` : q.seq ? `<div class="chain">${q.seq.map((k, i) => `<div class="ofuda ${i < q.at ? 'past' : i === q.at ? 'now' : ''}">${jp(YOKAI[k].kana)}${i === q.at ? fog : ''}</div>`).join('')}</div>`
     : (byEar(q) ? `<button class="ofuda sound" data-act="hear" aria-label="再聽一次">${SOUND}</button>` : '') + (show ? `<div class="ofuda word">${jp(q.word.w)}</div>` : q.quiet || q.type === 'find' ? latin(q.word ? romaji(q.word.w) : rom(q.k)) : byEar(q) ? '' : `<div class="ofuda">${jp(q.type === 'kpair' ? YOKAI[hira(q.k)].kana : y.kana)}${fog}</div>`);
@@ -332,7 +332,7 @@ function key(c) {
   if (busy || B?.q?.type !== 'spell') return; if (c === '⌫') typed = typed.slice(0, -1); else if (typed.length < 3) typed += c;
   $('.typed b').textContent = typed; $('.keys .send').disabled = !typed; if (/[aiueo]$/.test(typed) || typed === 'nn') send();
 }
-function send() { if (busy || B?.q?.type !== 'spell' || !typed) return; resolve(L.spellOk(B.q.k, typed) ? B.q.k : typed); }
+function send() { if (busy || B?.q?.type !== 'spell' || !typed) return; resolve(L.spellOk(B.q.k, typed) ? B.q.k : isKata(B.q.k) && ALL.includes('x' + typed) ? 'x' + typed : typed); }
 
 const pop = (cls, t) => { const d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = t; $('.fx')?.append(d); setTimeout(() => d.remove(), 1000); };
 const anim = (q, c) => { const el = $(q); if (!el) return; el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
@@ -374,6 +374,7 @@ async function resolve(val) {
 }
 let pendingNext = null;
 async function after(r) {
+  if (r.lost || r.won) close(); // 戰鬥結束了，「要離開嗎」就不用再問
   if (r.lost) return B.run.mode === 'story' ? stageEnd(false, B.run, []) : finish(false);
   if (r.down) {
     busy = true; $('.foe')?.classList.add('down'); sfx.skill(); await wait(calm ? 200 : 650); if (!B) return;
@@ -457,7 +458,7 @@ function importCode() {
 }
 function settings() {
   const sw = (k, t) => `<button class="switch" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${!!S[k]}"><span>${t}</span><i></i></button>`;
-  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>變相</b>第 11 章起，同一隻妖怪會換臉：濁音是怒相、半濁音是笑相、拗音是兩隻合體。技能和本尊相同，各多一點效果，隊伍裡只能帶其中一種。</li><li><b>進化</b>一行五隻平假名都練到「熟悉」，繪卷的「片假名・進化」就會打開那一行。打贏首領，五隻一起進化。片假名的熟練度分開算，練到「熟悉」才有進化特性。</li><li><b>歌名首領</b>學完那首歌用到的片假名就會出現，要從頭到尾唱出歌名才會倒下。</li><li><b>打拍子</b>日文每個假名算一拍，っ、ん 和拉長的音也各算一拍，小小的 ゃゅょ 不另外算。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續，Esc 暫停。</li><li><b>暫停</b>戰鬥畫面右下的按鈕。時間會停，題目會收起來；切到別的 App 也會自動暫停。</li></ul>
+  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>變相</b>第 11 章起，同一隻妖怪會換臉：濁音是怒相、半濁音是笑相、拗音是兩隻合體。技能和本尊相同，各多一點效果，隊伍裡只能帶其中一種。</li><li><b>進化</b>一行的平假名都練到「熟悉」，繪卷的「片假名・進化」就會打開那一行。打贏首領，整行一起進化。片假名的熟練度分開算，練到「熟悉」才有進化特性。</li><li><b>歌名首領</b>學完那首歌用到的片假名就會出現，要從頭到尾唱出歌名才會倒下。</li><li><b>打拍子</b>日文每個假名算一拍，っ、ん 和拉長的音也各算一拍，小小的 ゃゅょ 不另外算。</li><li><b>鍵盤</b>1～4 選答案，打拍子直接按拍數，拼合體再用 5～7 選小字，拼字直接打，空白鍵重聽，Enter 繼續，Esc 暫停。</li><li><b>暫停</b>戰鬥畫面右下的按鈕。時間會停，題目會收起來；切到別的 App 也會自動暫停。</li></ul>
     <h3>聲音</h3>${sw('voice', '假名發音')}${sw('sfx', '三味線與音效')}${btn('say', '試聽 あ', 'small', 'a')}
     <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0），已剪去空白並調整音量；妖怪名字除了鬼和狐，是用單音錄音拼接、調整音高與長度而成。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
 }
@@ -475,8 +476,8 @@ const ACT = {
   wish: k => { if (N.wish(S.run, k)) again(`繪馬寫上了「${YOKAI[k].kana}」`); }, offer: () => choose('要供奉哪一樣？', N.canUp(S.run), 'offerup', '', true), offerup: r => { if (N.offer(S.run, r)) again(`${RELICS[r].name}變強了`); },
   abandon: () => open(`<h2>放棄這一夜？</h2><p>熟練度和妖怪都會留下，只是要重新出發。</p><div class="row">${btn('abandonyes', '放棄')}${btn('close', '再想想', 'main')}</div>`), abandonyes: () => { S.run = null; save(); close(); home(); },
   home: () => { if (B) return open(`<h2>要離開戰鬥嗎？</h2><p>這場戰鬥會重來，已經答過的題目會算進熟練度。</p><div class="row">${btn('leave', '離開')}${btn('close', '繼續打', 'main')}</div>`); close(); home(); },
-  leave: () => { const run = B.run; if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
-  shelf: t => { shelf = t; chapters(); }, song, become: t => { close(); B.two = null; skill('ta', t); }, reroll: i => { if (!busy && L.reroll(S, B, +i, rnd)) { sfx.tap(); renderAsk(); } },
+  leave: () => { if (!B) return close(); const run = B.run; if (run.hp < 1) { close(); return run.mode === 'story' ? stageEnd(false, run, []) : finish(false); } if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
+  shelf: t => { shelf = t; chapters(); }, song, resong: id => song(id, true), become: t => { close(); B.two = null; skill('ta', t); }, reroll: i => { if (!busy && L.reroll(S, B, +i, rnd)) { sfx.tap(); renderAsk(); } },
   codex, savecode, settings, relics, pause, resume, close, copy, detail, team, skill: k => skill(k), key, import: importCode,
   importyes: () => { S = { ...importCode.d, voice: S.voice, sfx: S.sfx }; tier = 0; save(); close(); home(); toast('讀取完成。'); },
   wipe: () => open(`<h2>清除所有進度？</h2><p>假名、妖怪和熟練度都會歸零，沒辦法復原。建議先複製存檔碼。</p><div class="row">${btn('wipeyes', '清除')}${btn('close', '取消', 'main')}</div>`), wipeyes: () => { S = L.newSave(); tier = 0; syncAudio(); save(); close(); home(); },
@@ -495,7 +496,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && canPause()) return pause();
   const main = $('.btn.main', app);
   if (screen === 'battle' && B?.q && !busy) {
-    if (/^[1-4]$/.test(e.key) && (B.q.options || B.q.heads)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
+    if (/^[0-9]$/.test(e.key) && (B.q.options || B.q.heads)) { const o = B.q.type === 'beat' ? $(`.opt[data-arg="${e.key}"]`) : app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
     if (B.q.type === 'spell' && /^[a-z]$/i.test(e.key)) return key(e.key.toLowerCase()); if (B.q.type === 'spell' && e.key === 'Backspace') return key('⌫'); if (B.q.type === 'spell' && e.key === 'Enter') { e.preventDefault(); return send(); }
     if (e.key === ' ' && byEar(B.q)) { e.preventDefault(); return hear(); }
   }

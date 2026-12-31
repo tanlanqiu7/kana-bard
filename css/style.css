@@ -190,14 +190,14 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 .join { display: grid; gap: 9px; } .opts.three { grid-template-columns: repeat(3, 1fr); } .join .opts:first-child { grid-template-columns: repeat(4, 1fr); } .join .opt { min-height: 54px; } .opt[aria-pressed=true] { background: var(--kin); opacity: 1; }
 .words { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .words.one { grid-template-columns: 1fr; } .words button { border: 2px solid var(--sumi); background: var(--gofun); padding: 7px 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; text-align: left; line-height: 1.3; min-height: 60px; } .words svg { width: 24px; height: 24px; color: var(--shu2); grid-row: 1 / 4; } .words b { font-weight: 400; font-size: 22px; } .words small { grid-column: 2; font-size: 14px; color: var(--dim); }
 .words.one button { grid-template-columns: auto auto 1fr 1fr; min-height: 46px; } .words.one svg { grid-row: 1; } .words.one small { grid-column: auto; }
-.glyph.wide .strokes { width: min(230px, 48vw); } .who h2 { max-height: 250px; }
+.glyph.wide .strokes { flex: 0 1 auto; width: min(230px, 44vw); min-width: 0; } .who h2 { max-height: 250px; }
 .opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .yk b { white-space: nowrap; } .yk b:not(:only-child) { font-size: 28px; }
 .q:has(> .ofuda.word) { flex-wrap: wrap; gap: 8px 14px; } .q:has(> .ofuda.word) > div:not(.ofuda) { flex: 1 1 100%; text-align: center; order: 1; } .q > .ofuda.word { height: 84px; } .fix .q:has(> .ofuda.word) { justify-content: center; } .fix .q > .ofuda.word ~ .ico.say { margin: 0; }
 @media (min-width: 760px) and (min-height: 560px) { .opts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .col.trio { grid-template-columns: repeat(6, 1fr); } .opts.three { grid-template-columns: repeat(3, 1fr); } .join { width: min(680px, 100%); margin: 0 auto; } .words { grid-template-columns: repeat(2, 1fr); } }
 .opts.five { grid-template-columns: repeat(5, 1fr); } .opts.cards8 { grid-template-columns: repeat(4, 1fr); }
 
 /* 片假名與進化 */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: var(--ink); background: var(--paper2); flex: none; } .tabs button { min-height: 50px; font: 400 21px/1.2 Boku, Kai, serif; } .tabs button + button { border-left: var(--ink); } .tabs button[aria-pressed=true] { background: var(--shu); color: #fbf1da; } .chapters .tabs { position: sticky; top: calc(54px + 2.5px); z-index: 2; } .lesson .tabs { border: var(--ink); } .lesson .tabs button { min-height: 44px; font-size: 18px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: var(--ink); background: var(--paper2); flex: none; } .tabs button { min-height: 50px; font: 400 21px/1.2 Boku, Kai, serif; } .tabs button + button { border-left: var(--ink); } .tabs button[aria-pressed=true] { background: var(--shu); color: #fbf1da; } .chapters .tabs { position: sticky; top: 54px; z-index: 2; } .lesson .tabs { border: var(--ink); } .lesson .tabs button { min-height: 44px; font-size: 18px; }
 .chaps > .how { padding-top: 14px; text-align: left; } .chap.shut:has(.need) { opacity: 1; } .chap.shut:has(.need) > :not(.need) { opacity: .5; } .need { font-size: 17px; }
 .songs { padding-top: 22px; display: grid; gap: 10px; } .songs h3 { margin: 0; font-size: 25px; } .song { border: var(--ink); background: var(--ai2); color: #fbf1da; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 96px; padding: 6px 12px; max-width: 640px; } .song img { width: 104px; height: 84px; object-fit: contain; flex: none; } .song b { display: block; font: 400 25px/1.3 Boku, serif; } .song b .jp { font-size: 24px; } .song small { font-size: 16px; } .song:disabled { opacity: .55; cursor: default; } .song:disabled img { filter: brightness(0) opacity(.5); } .song.past { background: var(--paper2); color: inherit; }
 .twin { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 26px; line-height: 1.1; } .twin i { font-style: normal; font-size: 18px; color: var(--dim); }
@@ -209,3 +209,12 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 .soonq .link { font-size: 24px; min-width: 44px; }
 @media (min-width: 760px) and (min-height: 560px) { .grown { grid-template-columns: repeat(6, 1fr); } .grown:not(:has(:nth-child(6))) { grid-template-columns: repeat(5, 1fr); } .evolve .paper { width: min(760px, 94%); } }
 .plate .tate { white-space: nowrap; }
+/* 小螢幕：答錯的說明可以捲，「繼續」固定在底部；技能說明最多兩行 */
+.battle .ask:has(.fix) { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: start; } .fix > .btn.main { position: sticky; bottom: 0; } .sheet .lesson, .paper.lesson { min-width: 0; } .sheet .lesson { grid-template-columns: minmax(0, 1fr); }
+.node i .duo { font-size: 13px; }
+@media (max-height: 700px) { .battle .ask:has(.fix) ~ .team { display: none; } .ofuda.latin:not(.word) { font-size: 30px; } .mate small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }
+@media (max-width: 380px) { .glyph { gap: 10px; } .glyph > div { min-width: 108px; } .strokes { width: min(150px, 38vw); } }
+@media (max-height: 600px) and (orientation: portrait) { .scene { min-height: 130px; } .ask { gap: 7px; min-height: 0; } .q > .ofuda.word { height: 60px; } .ofuda.sound:has(+ .word) { width: 60px; height: 60px; } }
+@media (max-height: 520px) and (orientation: landscape) { .battle .bar { grid-row: 1; } .battle .team { grid-row: 4; } }
+@media (max-width: 759px) { .battle .ask:has(.fix) { padding-bottom: 0; } .battle .ask:has(.fix) ~ .team { display: none; } .fix > .btn.main { margin-bottom: 8px; box-shadow: inset 0 0 0 3px var(--shu), inset 0 0 0 4px #fbf1da88, 0 10px 0 var(--paper); } }
+.plate .lname { font-size: min(18px, 3.9cqh); max-height: 46cqh; } @media (max-height: 520px) and (orientation: landscape) { .battle .ask { align-content: safe center; } }

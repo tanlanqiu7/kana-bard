@@ -32,7 +32,7 @@ export const SKILLS = {
   i: { name: '纏繞', kind: '對付招式', cost: 5, v: [[2], [3], [4]], text: n => `對手的招式延後 ${n} 題`, cast: (x, n) => { if (x.evo) x.e.wrap = { n, d: x.ev2 }; still(x, () => { x.e.cd += n; }); } },
   so: { name: '拉袖子', kind: '對付招式', cost: 5, v: [[1], [2], [3]], text: n => `眼前的對手從此每次出招都多等 ${n} 題`, cast: (x, n) => still(x, () => { x.e.cdMax += n; x.e.cd += n; x.e.held = 1; x.e.short = x.evo; }), idle: (b, e) => e.held },
   su: { name: '撒沙', kind: '對付招式', v: [[5], [8], [11]], text: n => `對手下一招會打中自己，受 ${n} 點傷害`, cast: (x, n) => still(x, () => { x.e.sand = n; x.e.daze = x.evo; }), idle: (b, e) => e.sand },
-  nu: { name: '石牆', kind: '對付招式', cost: 6, v: [[3], [4], [5]], text: n => `立起一道牆，接下來 ${n} 題內對手出招都無效`, cast: (x, n) => still(x, () => { x.e.wall = n; x.e.rock = x.evo ? { n: 0, d: x.ev2 } : null; }) },
+  nu: { name: '石牆', kind: '對付招式', cost: 6, v: [[3], [4], [5]], text: n => `立起一道牆，接下來 ${n} 題內對手出招都無效`, cast: (x, n) => still(x, () => { x.e.wall = n; x.e.rock = x.evo ? { n: x.e.rock?.n || 0, d: x.ev2 } : null; }) },
   ho: { name: '撐傘', kind: '對付招式', v: [[9], [12], [16]], text: n => `這一場濃霧、催促、吸魂都無效，還會反彈 ${n} 點傷害`, cast: (x, n) => { x.b.umbrella = n; x.b.parasol = x.evo ? 1 : 0; x.clear(); if (!x.e.cdMax) x.hit(n); }, idle: b => b.umbrella },
   ma: { name: '翻枕頭', kind: '對付招式', cost: 6, v: [[1], [2], [3]], text: n => `這題起 ${n} 題，倒數計時和對手都停住`, cast: (x, n) => { x.b.sleep = n; x.b.dream = x.evo; x.ev.push({ t: 'sleep' }); if (!x.e.cdMax) x.hit([5, 7, 10][x.tier - 2]); } },
   // ── 答題幫手 ──

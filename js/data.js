@@ -41,7 +41,7 @@ const toKata = t => t.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeA
 export const KATA_ROWS = ROWS.map(r => ({ id: 'x' + r.id, name: toKata(r.name), kata: r.id, keys: r.keys.filter(k => KATA[k]).map(k => 'x' + k) })).filter(r => r.keys.length);
 for (const r of KATA_ROWS) for (const key of r.keys) { const k = key.slice(1), y = YOKAI[k], [kana, memo, word, mean] = KATA[k]; YOKAI[key] = { ...y, kana, memo, eg: word, mean, row: r.id, yomi: toKata(y.yomi), kata: k }; }
 // 第十一章：ー 和兩點、小圈。同一行的 kin 一起教
-YOKAI.xbar = { kana: 'ー', row: 'xv', kata: '-', base: 'i', mood: '長', word: true, ex: 'カレー', name: '一反木綿・一直線', yomi: 'イッタンモメン', zh: '被拉成一直線的一反木綿', say: '把前面的音再唱一拍。', memo: '一條線，就是把前面的音拉長一拍。片假名不寫 ア、イ、ウ，直接畫線。直著寫的時候，線也跟著變成直的。', desc: '追著 ン 的尾音飛，結果自己也被拉直了。' };
+YOKAI.xbar = { kana: 'ー', row: 'xv', kata: '-', base: 'i', mood: '長', word: true, ex: 'カレー', name: '一反木綿・一直線', yomi: 'イッタンモメン', zh: '被拉成一直線的一反木綿', say: '把前面的音再唱一拍。', memo: '一條線，就是把前面的音拉長一拍。外來語多半不寫 ア、イ、ウ，直接畫線（日語本來就有的詞，像 ゾウ，照平假名的寫法）。直著寫的時候，線也跟著變成直的。', desc: '追著 ン 的尾音飛，結果自己也被拉直了。' };
 const DOTS = { 怒: '兩點', 笑: '小圈' };
 for (const keys of MARK_ROWS) for (const k of keys) { const y = YOKAI[k], b = YOKAI['x' + y.base], [eg, mean] = KATA_MARKS[k] || []; YOKAI['x' + k] = { ...y, kana: toKata(y.kana), row: 'xv', kata: k, yomi: toKata(y.yomi), eg, mean, kin: keys.map(t => 'x' + t), memo: `「${b.kana}」加上${DOTS[y.mood]}。和平假名的「${y.kana}」是同一套規則，聲音也一樣。${eg ? '' : '現在的外來語幾乎不用這個字，看過就好。'}` }; }
 const marks = MARK_ROWS.map(r => r.map(k => 'x' + k));
