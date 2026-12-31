@@ -218,3 +218,5 @@ textarea { width: 100%; font: 15px/1.5 ui-monospace, Menlo, monospace; font-size
 @media (max-height: 520px) and (orientation: landscape) { .battle .bar { grid-row: 1; } .battle .team { grid-row: 4; } }
 @media (max-width: 759px) { .battle .ask:has(.fix) { padding-bottom: 0; } .battle .ask:has(.fix) ~ .team { display: none; } .fix > .btn.main { margin-bottom: 8px; box-shadow: inset 0 0 0 3px var(--shu), inset 0 0 0 4px #fbf1da88, 0 10px 0 var(--paper); } }
 .plate .lname { font-size: min(18px, 3.9cqh); max-height: 46cqh; } @media (max-height: 520px) and (orientation: landscape) { .battle .ask { align-content: safe center; } }
+/* 矮的直式螢幕：口訣最多兩行，題目太長時可以捲 */
+@media (max-height: 700px) and (orientation: portrait) { .battle .ask { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: safe center; } .ask > .memo { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; } .battle .scene { min-height: 120px; } .battle .team { flex: none; } .plate .lname { font-size: 13px; } .plate:has(.lname) svg { width: 20px; height: 20px; } }

@@ -175,7 +175,7 @@ function pickKey(s, b, rnd) {
   if (b.next.length) return b.next.shift();
   const e = enemy(b), pool = b.run.mode === 'adv' ? usable(s) : seenKeys(s), c = pool.filter(x => x !== b.last), from = c.length ? c : pool, w = k => need(s.k[k]);
   for (const r of b.retry) r.wait--;
-  if (b.run.ema && b.run.ema.k !== b.last && s.k[b.run.ema.k].seen && rnd() < .18) return b.run.ema.k; // 繪馬許願的字更常出現
+  if (b.run.ema && b.run.ema.k !== b.last && pool.includes(b.run.ema.k) && rnd() < .18) return b.run.ema.k; // 繪馬許願的字更常出現
   const due = b.retry.findIndex(r => r.wait <= 0);
   if (due >= 0 && (b.retry[due].k !== b.last || pool.length === 1)) return b.retry.splice(due, 1)[0].k;
   if (b.run.mode === 'adv') return e.key && e.key !== b.last && rnd() < .3 ? e.key : weighted(from, w, rnd);
@@ -333,7 +333,7 @@ export function useSkill(s, b, k, rnd, as) { // as：狸進化後，由你挑要
   if (!canSkill(s, b, k)) return null;
   const ev = [], echo = baseOf(k) !== 'ko' && b.echo; b.run.charge[k] = 0; cast(s, b, k, power(s.k[k]), rnd, ev, as);
   if (b.chime && baseOf(k) !== 'ri' && enemy(b).hp > 0) strike(b, b.chime, ev, 'skill');
-  if (echo) { b.echo = 0; if (enemy(b).hp > 0) cast(s, b, k, echo, rnd, ev, as); if (b.reply) charge(b.run, k, 2); }
+  if (echo) { b.echo = 0; if (enemy(b).hp > 0) cast(s, b, k, echo, rnd, ev, as); if (b.reply && b.replied !== b.asked) { b.replied = b.asked; charge(b.run, k, 2); } }
   if (b.hint && b.q && spoiled(b, b.q)) { Object.assign(b.q, { type: 'read', heads: undefined, quiet: false, cut: [] }); setOptions(s, b, b.q, rnd); } // 口訣會說出是哪個字，改考唸法
   return { ev, ...outcome(b) };
 }
