@@ -256,7 +256,7 @@ function paint() {
   $('.combo').innerHTML = L.status(B).map(t => `<span>${t}</span>`).join('');
   $('.team').innerHTML = S.team.length ? S.team.map(k => { const c = run.charge[k] || 0, on = L.canSkill(S, B, k) && !busy, lock = !L.power(S.k[k]), s = skillOf(k); return `<button class="mate ${lock ? 'lock' : on || c >= L.costOf(B, k) ? 'ready' : ''}" data-act="skill" data-arg="${k}" ${on ? '' : 'disabled'} aria-label="${s.name}：${lock ? '還沒解鎖' : s.text}">${img(k)}<span><b>${s.name}</b><small>${lock ? '練到「熟悉」就能用' : s.text}</small><em>${lock ? '' : Array.from({ length: L.costOf(B, k) }, (_, i) => `<i class="${i < c ? 'on' : ''}"></i>`).join('')}</em></span></button>`; }).join('') : `<p class="empty">同一隻妖怪答對 ${L.CATCH_AT} 次就能收服，牠會在這裡幫你。</p>`;
 }
-async function intro(text, next) { busy = true; paint(); const fx = $('.fx'); fx.innerHTML = `<div class="title tate" lang="ja">${text}</div>`; await wait(calm ? 500 : 950); if (!B || screen !== 'battle') return; fx.innerHTML = ''; next(); }
+async function intro(text, next) { const b = B; busy = true; paint(); const fx = $('.fx'); fx.innerHTML = `<div class="title tate" lang="ja">${text}</div>`; await wait(calm ? 500 : 950); if (B !== b || screen !== 'battle') return; fx.innerHTML = ''; next(); }
 
 // 作答倒數：只有輪到你答題時才走，看結果、開視窗、切到別的 App 都會停
 const T = { left: 0, total: 0, used: 0, last: 0, on: false, id: 0 };
@@ -431,7 +431,7 @@ const ACT = {
   wish: k => { if (N.wish(S.run, k)) again(`繪馬寫上了「${YOKAI[k].kana}」`); }, offer: () => choose('要供奉哪一樣？', N.canUp(S.run), 'offerup', '', true), offerup: r => { if (N.offer(S.run, r)) again(`${RELICS[r].name}變強了`); },
   abandon: () => open(`<h2>放棄這一夜？</h2><p>熟練度和妖怪都會留下，只是要重新出發。</p><div class="row">${btn('abandonyes', '放棄')}${btn('close', '再想想', 'main')}</div>`), abandonyes: () => { S.run = null; save(); close(); home(); },
   home: () => { if (B) return open(`<h2>要離開戰鬥嗎？</h2><p>這場戰鬥會重來，已經答過的題目會算進熟練度。</p><div class="row">${btn('leave', '離開')}${btn('close', '繼續打', 'main')}</div>`); close(); home(); },
-  leave: () => { const run = B.run; if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
+  leave: () => { if (!B) return close(); const run = B.run; if (run.hp < 1) { close(); return run.mode === 'story' ? stageEnd(false, run, []) : finish(false); } if (run === S.run) { run.col--; run.row = run.prev ?? 0; Object.assign(run, B.before); } B = null; busy = false; save(); close(); run.mode === 'story' ? chapters() : home(); },
   codex, savecode, settings, relics, pause, resume, close, copy, detail, team, skill, key, import: importCode,
   importyes: () => { S = { ...importCode.d, voice: S.voice, sfx: S.sfx }; tier = 0; save(); close(); home(); toast('讀取完成。'); },
   wipe: () => open(`<h2>清除所有進度？</h2><p>假名、妖怪和熟練度都會歸零，沒辦法復原。建議先複製存檔碼。</p><div class="row">${btn('wipeyes', '清除')}${btn('close', '取消', 'main')}</div>`), wipeyes: () => { S = L.newSave(); tier = 0; syncAudio(); save(); close(); home(); },

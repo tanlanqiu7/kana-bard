@@ -146,7 +146,7 @@ const charge = (run, k, n) => { run.charge[k] = Math.max(0, Math.min(fullOf(k), 
 export function learn(s, run, k) { const r = s.k[k]; if (r.seen) return; r.seen = 1; r.lv = 1; r.day = clock.today(); run.learned.push(k); }
 
 export function makeOptions(s, k, rnd, { type = 'read', known = false } = {}) {
-  const rowOf = ROWS.find(r => r.id === YOKAI[k].row).keys, all = KEYS.filter(x => x !== k && !isWord(x) && !same(k, x, type === 'listen') && (s.k[x].seen || !YOKAI[x].base || YOKAI[x].row === YOKAI[k].row)), seen = all.filter(x => s.k[x].seen);
+  const rowOf = ROWS.find(r => r.id === YOKAI[k].row).keys, all = KEYS.filter(x => x !== k && !isWord(x) && !same(k, x, type !== 'find') && (s.k[x].seen || !YOKAI[x].base || YOKAI[x].row === YOKAI[k].row)), seen = all.filter(x => s.k[x].seen);
   const score = x => (s.k[x].seen ? 4 : 0) + (LOOKALIKE[k]?.has(x) ? s.k[k].lv > 1 ? 4 : 2 : 0) + (s.k[k].mix.includes(x) ? 5 : 0) + (rowOf.includes(x) ? 1.5 : 0) + rnd() * 3;
   return shuffle([k, ...(known && seen.length >= 3 ? seen : all).map(x => [score(x), x]).sort((a, b) => b[0] - a[0]).filter(([, x], i, a) => !a.slice(0, i).some(([, t]) => rom(t) === rom(x))).slice(0, 3).map(x => x[1])], rnd);
 }
@@ -188,7 +188,7 @@ export function nextQuestion(s, b, rnd) {
   }
   q.rush = b.rush && rl(b.run, 'chochin') < 2; b.rush = false; if (b.shoes) { b.shoes--; q.free = true; q.plus += 5; } if (b.free) { b.free--; q.free = true; }
   if (b.fog && !q.word && q.type !== 'join') { b.fog--; if (!rl(b.run, 'chochin')) { q.fog = true; if (q.type === 'listen') q.type = 'read'; } }
-  if ((peeked || b.hint) && (q.type === 'listen' || q.type === 'join')) { q.type = 'read'; q.heads = undefined; q.quiet = false; } // 看過答案的字就不考聽音
+  if ((peeked || b.hint) && ['listen', 'join', 'find'].includes(q.type)) { q.type = 'read'; q.heads = undefined; q.quiet = false; } // 看過答案的字就不考聽音
   setOptions(s, b, q, rnd); smoke(b, q, rnd); return q;
 }
 function setOptions(s, b, q, rnd) { if (!q.word) q.options = q.type === 'spell' || q.type === 'join' ? null : makeOptions(s, q.k, rnd, { type: q.type, known: b.run.mode === 'adv' }); }
@@ -278,6 +278,7 @@ export function answer(s, b, val, rnd, used = 0) {
 }
 export function outcome(b) {
   const e = enemy(b); if (e.hp <= 0 && e.tofu) { heal(b.run, e.tofu); e.tofu = 0; }
+  if (e.hp <= 0) { if (b.run.hp < 1) b.run.hp = 1; } // 同歸於盡時，留你一口氣
   if (e.hp <= 0) return { down: true, won: b.i === b.waves.length - 1, lost: false };
   return { down: false, won: false, lost: b.run.hp <= 0 };
 }
