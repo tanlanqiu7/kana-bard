@@ -1,5 +1,5 @@
 // 冒險路上的神社、茶屋與怪談。rnd 一律由外面傳入。
-import { ROWS, KEYS, YOKAI, RELICS, EVENTS, isYoon, same } from './data.js';
+import { ROWS, KEYS, YOKAI, RELICS, EVENTS, isYoon, same, baseOf } from './data.js';
 import { LOOKALIKE } from './skills.js';
 import { shuffle, pick, rl, heal, gain, mark, draw, makeOptions, seenKeys, seenKana, offKeys, reachable, soon, clock, spellOk, power, fullOf } from './logic.js';
 
@@ -114,7 +114,7 @@ export function makeExam(s, kind, rnd) {
   if (kind === 'gap') { const rows = ROWS.map(r => r.keys.filter(k => all.includes(k) && !isYoon(k))).filter(r => r.length > 2), used = []; return { ...start, items: [0, 1, 2].map(() => { const row = pick(rows, rnd), k = pick(row.filter(x => !used.includes(x)).length ? row.filter(x => !used.includes(x)) : row, rnd); used.push(k); return { k, row, opts: names([k, ...names(KEYS.filter(x => !row.includes(x) && (all.includes(x) || !YOKAI[x].base))).slice(0, 3)]) }; }) }; }
   if (kind === 'pair') { const can = all.filter(k => like(s, k).length); return { ...start, items: Array.from({ length: 5 }, () => { const k = can.length ? draw(s, can, 1, rnd)[0] : pick(all, rnd), o = like(s, k), mix = o.filter(x => s.k[k].mix.includes(x)); return { k, opts: names([k, pick(mix.length ? mix : o.length ? o : all.filter(x => x !== k && !same(x, k)), rnd)]) }; }) }; }
   if (kind === 'rush') { let last; return { ...start, left: 20, items: Array.from({ length: 40 }, () => { const k = last = draw(s, all.filter(x => x !== last), 1, rnd)[0]; return { k, opts: makeOptions(s, k, rnd, { known: true }) }; }) }; }
-  if (kind === 'huge') return { ...start, items: draw(s, all.filter(k => !isYoon(k)), 3, rnd).map(k => ({ k, corner: Math.floor(rnd() * 4), opts: makeOptions(s, k, rnd, { known: true }) })) };
+  if (kind === 'huge') return { ...start, items: draw(s, all.filter(k => !isYoon(k)), 3, rnd).map(k => { const opts = makeOptions(s, k, rnd, { known: true }); return { k, corner: new Set(opts.map(baseOf)).size < opts.length ? 1 : Math.floor(rnd() * 4), opts }; }) };
   const seen = all, hard = weakest(s).filter(k => all.includes(k)).slice(0, 8), n = kind === 'chain' ? 4 : 3, keys = kind === 'spell' ? shuffle(hard, rnd).slice(0, n) : draw(s, seen, n, rnd);
   const items = keys.map(k => {
     if (kind === 'mirror') { const opts = shuffle(seen.filter(x => !PLAIN.includes(x) && !isYoon(x)), rnd).slice(0, 4); return { k: pick(opts, rnd), opts }; }

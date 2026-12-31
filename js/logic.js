@@ -37,7 +37,7 @@ const SLOW = .7; // 用掉七成以上的時間才答對，還不算熟，弱點
 const blur = (r, x) => { r.mix = [x, ...r.mix.filter(t => t !== x)].slice(0, 3); };
 // 記一次對錯。答錯 +2；選成別的假名時，學過的那個也 +1，兩個字互相記成容易搞混
 function note(s, k, val, slow) {
-  const r = s.k[k], g = s.k[val];
+  const r = s.k[k], g = isWord(val) ? null : s.k[val];
   if (val === k) { r.ok++; r.streak++; if (!slow) r.weak = Math.max(0, r.weak - 1); if (r.streak >= 5) r.mix = []; return; }
   r.miss++; r.streak = 0; r.weak = Math.min(6, r.weak + 2); if (g?.seen) { g.weak = Math.min(6, g.weak + 1); blur(r, val); blur(g, k); }
 }
@@ -188,7 +188,7 @@ export function nextQuestion(s, b, rnd) {
   }
   q.rush = b.rush && rl(b.run, 'chochin') < 2; b.rush = false; if (b.shoes) { b.shoes--; q.free = true; q.plus += 5; } if (b.free) { b.free--; q.free = true; }
   if (b.fog && !q.word && q.type !== 'join') { b.fog--; if (!rl(b.run, 'chochin')) { q.fog = true; if (q.type === 'listen') q.type = 'read'; } }
-  if ((peeked || b.hint) && q.type === 'listen') q.type = 'read'; // 看過答案的字就不考聽音
+  if ((peeked || b.hint) && (q.type === 'listen' || q.type === 'join')) { q.type = 'read'; q.heads = undefined; q.quiet = false; } // 看過答案的字就不考聽音
   setOptions(s, b, q, rnd); smoke(b, q, rnd); return q;
 }
 function setOptions(s, b, q, rnd) { if (!q.word) q.options = q.type === 'spell' || q.type === 'join' ? null : makeOptions(s, q.k, rnd, { type: q.type, known: b.run.mode === 'adv' }); }

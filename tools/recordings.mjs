@@ -25,14 +25,15 @@ const RECORDINGS = {
 const url = word => { const f = `LL-Q5287_(jpn)-Fukujinzuke-${word}.wav`, h = createHash('md5').update(f).digest('hex'); return `https://upload.wikimedia.org/wikipedia/commons/${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(f)}`; };
 
 // 找出人聲的範圍（回傳取樣點起訖）與音量倍率。前後多留一點，避免切掉 k 的爆破音
-export function voiceRange(d, sr) {
+// 整個詞的錄音中間有促音的停頓，word 為真時可以跨過 0.4 秒
+export function voiceRange(d, sr, word = false) {
   const n = Math.round(sr * .01), db = []; let peak = 0;
   for (let i = 0; i + n <= d.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) { s += d[j] * d[j]; peak = Math.max(peak, Math.abs(d[j])); } db.push(10 * Math.log10(s / n + 1e-12)); }
   if (!db.length || peak < 1e-4) return null;
   const top = Math.max(...db), floor = [...db].sort((a, b) => a - b)[Math.floor(db.length * .1)], th = Math.max(top - 38, Math.min(floor + 10, top - 20));
   // 從最大聲的地方往兩邊延伸，只跨過短暫的空隙，錄音前後的滑鼠聲就不會被算進來
   const loud = i => i >= 0 && i < db.length && db[i] > th, reach = (i, step, gap) => { for (let g = 1; g <= gap; g++) if (loud(i + step * g)) return reach(i + step * g, step, gap); return i; };
-  const mid = db.indexOf(top), a = reach(mid, -1, 10), b = reach(mid, 1, 12);
+  const mid = db.indexOf(top), a = reach(mid, -1, word ? 40 : 10), b = reach(mid, 1, word ? 40 : 12);
   return { from: Math.max(0, (a - 6) * n), to: Math.min(d.length, (b + 11) * n), gain: Math.min(12, .85 / peak) };
 }
 
@@ -47,7 +48,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       writeFileSync(f, Buffer.from(await res.arrayBuffer())); await new Promise(r => setTimeout(r, 20000));
     }
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', '1', '-ar', sr, '-f', 'f32le', '-']), d = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
-    const { from, to, gain } = voiceRange(d, sr), out = d.slice(from, to), fade = sr * .008; out.forEach((x, i) => { out[i] = x * gain * Math.min(1, i / fade, (out.length - 1 - i) / fade); });
+    const { from, to, gain } = voiceRange(d, sr, id.startsWith('w_')), out = d.slice(from, to), fade = sr * .008; out.forEach((x, i) => { out[i] = x * gain * Math.min(1, i / fade, (out.length - 1 - i) / fade); });
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', sr, '-ac', '1', '-i', '-', '-b:a', '96k', fileURLToPath(new URL(`../assets/voice/${id}.mp3`, import.meta.url))], { input: Buffer.from(out.buffer) });
     console.log(id, r, (out.length / sr).toFixed(2) + ' 秒', '×' + gain.toFixed(1));
   }

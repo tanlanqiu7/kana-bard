@@ -287,11 +287,11 @@ function keypad() { // 學到濁音才多出 g z d b p j，改成一列 8 個
 let head = ''; // 拼合體時先選好的大字
 const TAILS = { ya: 'ゃ', yu: 'ゅ', yo: 'ょ' };
 function joiner(q) {
-  return `<div class="join"><div class="opts">${q.heads.map((h, i) => `<button class="opt kana" data-act="head" data-arg="${h}" aria-pressed="${head === h}" ${q.cut.includes(h) ? 'disabled' : ''}><small>${i + 1}</small>${jp(YOKAI[h].kana)}</button>`).join('')}</div><div class="opts three">${Object.entries(TAILS).map(([r, t]) => `<button class="opt kana" data-act="ride" data-arg="${r}" ${head ? '' : 'disabled'}>${jp(t)}</button>`).join('')}</div></div>`;
+  return `<div class="join"><div class="opts">${q.heads.map((h, i) => `<button class="opt kana" data-act="head" data-arg="${h}" aria-pressed="${head === h}" ${q.cut.includes(h) ? 'disabled' : ''}><small>${i + 1}</small>${jp(YOKAI[h].kana)}</button>`).join('')}</div><div class="opts three">${Object.entries(TAILS).map(([r, t], i) => `<button class="opt kana" data-act="ride" data-arg="${r}" ${head ? '' : 'disabled'}><small>${i + 5}</small>${jp(t)}</button>`).join('')}</div></div>`;
 }
 function renderAsk() {
   const q = B.q, y = YOKAI[q.k], kana = q.type === 'listen' || q.type === 'find', fog = q.fog ? '<i class="fog"></i>' : ''; head = q.type === 'join' && q.heads.includes(head) && !q.cut.includes(head) ? head : '';
-  const opt = (o, i) => `<button class="opt ${kana ? 'kana' : q.type === 'pair' ? 'kana phrase' : ''}" data-act="answer" data-arg="${o}" ${q.cut.includes(o) ? 'disabled' : ''}><small>${i + 1}</small>${kana ? jp(YOKAI[o].kana) : q.type === 'pair' ? jp(o) : q.type === 'beat' ? `${o} 拍` : rom(o)}</button>`;
+  const opt = (o, i) => `<button class="opt ${kana ? 'kana' : q.type === 'pair' ? 'kana phrase' : ''}" data-act="answer" data-arg="${o}" ${q.cut.includes(o) ? 'disabled' : ''}>${q.type === 'beat' ? '' : `<small>${i + 1}</small>`}${kana ? jp(YOKAI[o].kana) : q.type === 'pair' ? jp(o) : q.type === 'beat' ? `${o} 拍` : rom(o)}</button>`;
   const latin = t => `<div class="ofuda latin ${t.length > 3 ? 'word' : ''}">${t}</div>`, show = q.type === 'beat' && (q.quiet || B.run.mode === 'story'); // 主線打拍子時看得到字
   const card = q.seq ? `<div class="chain">${q.seq.map((k, i) => `<div class="ofuda ${i < q.at ? 'past' : i === q.at ? 'now' : ''}">${jp(YOKAI[k].kana)}${i === q.at ? fog : ''}</div>`).join('')}</div>`
     : (byEar(q) ? `<button class="ofuda sound" data-act="hear" aria-label="再聽一次">${SOUND}</button>` : '') + (show ? `<div class="ofuda word">${jp(q.word.w)}</div>` : q.quiet || q.type === 'find' ? latin(q.word ? romaji(q.word.w) : rom(q.k)) : byEar(q) ? '' : `<div class="ofuda">${jp(y.kana)}${fog}</div>`);
@@ -413,7 +413,7 @@ function importCode() {
 }
 function settings() {
   const sw = (k, t) => `<button class="switch" data-act="toggle" data-arg="${k}" role="switch" aria-checked="${!!S[k]}"><span>${t}</span><i></i></button>`;
-  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>變相</b>第 11 章起，同一隻妖怪會換臉：濁音是怒相、半濁音是笑相、拗音是兩隻合體。技能和本尊相同，各多一點效果，隊伍裡只能帶其中一種。</li><li><b>打拍子</b>日文每個假名算一拍，っ、ん 和拉長的音也各算一拍，小小的 ゃゅょ 不另外算。</li><li><b>鍵盤</b>1～4 選答案，拼字直接打，空白鍵重聽，Enter 繼續，Esc 暫停。</li><li><b>暫停</b>戰鬥畫面右下的按鈕。時間會停，題目會收起來；切到別的 App 也會自動暫停。</li></ul>
+  open(`<h2>怎麼玩</h2><ul class="list"><li><b>繪卷</b>主線，一章學一行新假名，不計時。走完一章就能走下一章。</li><li><b>百鬼夜行</b>冒險，只出學過的假名，每題限時。贏了開更高的難度。</li><li><b>銅錢</b>打贏鬼火就有，全對、答得快會更多。可以在神社買御守、抽籤、寫繪馬、供奉，也可以在茶屋點菜，天亮就歸零。</li><li><b>弱點</b>答錯會變成弱點，選錯的那個字也會。弱點和搞混的字會更常出現，快用完時間才答對不算練熟。</li><li><b>熟練度</b>初見、熟悉、熟練、精通，也就是妖怪的等級。只有百鬼夜行能升級，越熟技能越強。</li><li><b>走音</b>太久沒練的假名會走音，答對 2 次就恢復。</li><li><b>夥伴</b>答對幾題就充能幾格，充滿就能點下方的妖怪用技能。</li><li><b>對手</b>血條旁邊會預告招式：${Object.values(MOVES).map(m => `${m.name}（${m.text}）`).join('、')}。</li><li><b>變相</b>第 11 章起，同一隻妖怪會換臉：濁音是怒相、半濁音是笑相、拗音是兩隻合體。技能和本尊相同，各多一點效果，隊伍裡只能帶其中一種。</li><li><b>打拍子</b>日文每個假名算一拍，っ、ん 和拉長的音也各算一拍，小小的 ゃゅょ 不另外算。</li><li><b>鍵盤</b>1～4 選答案，打拍子直接按拍數，拼合體再用 5～7 選小字，拼字直接打，空白鍵重聽，Enter 繼續，Esc 暫停。</li><li><b>暫停</b>戰鬥畫面右下的按鈕。時間會停，題目會收起來；切到別的 App 也會自動暫停。</li></ul>
     <h3>聲音</h3>${sw('voice', '假名發音')}${sw('sfx', '三味線與音效')}${btn('say', '試聽 あ', 'small', 'a')}
     <h3>製作</h3><p class="credit">筆順：KanjiVG（Ulrich Apel，CC BY-SA 3.0）。發音：Fukujinzuke（Lingua Libre／Wikimedia Commons，CC BY 4.0），已剪去空白並調整音量；妖怪名字除了鬼和狐，是用單音錄音拼接、調整音高與長度而成。字型：Yuji Boku、Klee One、霞鶩文楷 TC（SIL OFL）。</p><div class="row">${btn('wipe', '清除進度', 'small')}${btn('close', '關閉', 'main')}</div>`);
 }
@@ -450,7 +450,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && canPause()) return pause();
   const main = $('.btn.main', app);
   if (screen === 'battle' && B?.q && !busy) {
-    if (/^[1-4]$/.test(e.key) && (B.q.options || B.q.heads)) { const o = app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
+    if (/^[0-9]$/.test(e.key) && (B.q.options || B.q.heads)) { const o = B.q.type === 'beat' ? $(`.opt[data-arg="${e.key}"]`) : app.querySelectorAll('.opt')[e.key - 1]; if (o && !o.disabled) o.click(); return; }
     if (B.q.type === 'spell' && /^[a-z]$/i.test(e.key)) return key(e.key.toLowerCase()); if (B.q.type === 'spell' && e.key === 'Backspace') return key('⌫'); if (B.q.type === 'spell' && e.key === 'Enter') { e.preventDefault(); return send(); }
     if (e.key === ' ' && byEar(B.q)) { e.preventDefault(); return hear(); }
   }
